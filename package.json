@@ -1,0 +1,67 @@
+{
+  "name": "n8n-nodes-dashport",
+  "version": "1.0.0",
+  "description": "Connect Dashport panels to HTTPS workflows, send approved notifications and handle replies.",
+  "keywords": [
+    "n8n-community-node-package",
+    "dashport",
+    "webhook",
+    "notifications"
+  ],
+  "license": "MIT",
+  "files": [
+    "dist",
+    "examples"
+  ],
+  "scripts": {
+    "build": "n8n-node build",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "scan": "scan-community-package .",
+    "prepack": "npm run build",
+    "check": "npm run lint && npm test && npm run scan && npm pack --dry-run"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/DashportApi.credentials.js",
+      "dist/credentials/DashportPanelApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Dashport/DashportTrigger.node.js",
+      "dist/nodes/Dashport/Dashport.node.js"
+    ],
+    "strict": true
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "1.7.4",
+    "@n8n/scan-community-package": "1.9.0",
+    "@types/node": "^22.0.0",
+    "n8n-workflow": "2.50.16",
+    "typescript": "~5.9.3"
+  },
+  "author": {
+    "name": "Dashport",
+    "url": "https://dashport.org",
+    "email": "info@dashport.org"
+  },
+  "homepage": "https://github.com/behlulbozal/n8n-nodes-dashport#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/behlulbozal/n8n-nodes-dashport.git"
+  },
+  "bugs": {
+    "url": "https://github.com/behlulbozal/n8n-nodes-dashport/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.16"
+  }
+}

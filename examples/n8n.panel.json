@@ -1,0 +1,189 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "n8n",
+    "title": "n8n · Workflows",
+    "locale": "en"
+  },
+  "compatibility": {
+    "contract": "1.0",
+    "requiredCapabilities": [
+      "table",
+      "text",
+      "form",
+      "request",
+      "message",
+      "account_token",
+      "push_questions"
+    ]
+  },
+  "connections": {
+    "n8n": {
+      "origin": "https://n8n.example.test"
+    }
+  },
+  "auth": {
+    "mode": "bearer",
+    "credentialSource": "account",
+    "connection": "n8n",
+    "me": "me",
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "tokenPointer": "/data/access_token",
+    "subjectPointer": "/data/subject",
+    "tenantPointer": "/data/tenant",
+    "permissionsPointer": "/data/permissions"
+  },
+  "operations": {
+    "me": {
+      "connection": "n8n",
+      "method": "GET",
+      "path": "/webhook/dashport-me",
+      "auth": "session",
+      "response": {
+        "data": "/data"
+      }
+    },
+    "items": {
+      "connection": "n8n",
+      "method": "GET",
+      "path": "/webhook/dashport-items",
+      "auth": "session",
+      "response": {
+        "data": "/data"
+      }
+    },
+    "submit": {
+      "connection": "n8n",
+      "method": "POST",
+      "path": "/webhook/dashport-items",
+      "auth": "session",
+      "response": {
+        "data": "/data",
+        "fieldErrors": "/errors"
+      },
+      "body": {
+        "name": {
+          "kind": "binding",
+          "source": "form",
+          "pointer": "/name"
+        }
+      }
+    },
+    "register": {
+      "connection": "n8n",
+      "method": "POST",
+      "path": "/webhook/dashport-register",
+      "auth": "session",
+      "response": {
+        "data": "/data"
+      },
+      "body": {
+        "challenge": {
+          "kind": "binding",
+          "source": "input",
+          "pointer": "/push_challenge"
+        }
+      }
+    },
+    "questions": {
+      "connection": "n8n",
+      "method": "GET",
+      "path": "/webhook/dashport-questions",
+      "auth": "session",
+      "response": {
+        "data": "/data"
+      }
+    },
+    "answer": {
+      "connection": "n8n",
+      "method": "POST",
+      "path": "/webhook/dashport-questions",
+      "auth": "session",
+      "response": {
+        "data": "/data"
+      },
+      "body": {
+        "delivery_id": {
+          "kind": "binding",
+          "source": "input",
+          "pointer": "/delivery_id"
+        },
+        "answer_type": {
+          "kind": "binding",
+          "source": "input",
+          "pointer": "/answer_type"
+        },
+        "answer": {
+          "kind": "binding",
+          "source": "input",
+          "pointer": "/answer"
+        }
+      }
+    }
+  },
+  "notifications": {
+    "registerOperation": "register",
+    "inboxOperation": "questions",
+    "answerOperation": "answer"
+  },
+  "permissions": {},
+  "rules": {},
+  "settings": {},
+  "actions": {
+    "send": {
+      "type": "request",
+      "operation": "submit",
+      "next": "sent"
+    },
+    "sent": {
+      "type": "message",
+      "text": "Sent to the workflow."
+    }
+  },
+  "resources": {
+    "items": {
+      "label": "Tasks",
+      "list": "items",
+      "create": "submit",
+      "fields": {
+        "name": {
+          "type": "text",
+          "label": "Task name",
+          "required": true
+        }
+      }
+    }
+  },
+  "views": {
+    "items": {
+      "type": "table",
+      "title": "Tasks",
+      "resource": "items",
+      "columns": [
+        "name"
+      ]
+    },
+    "create_item": {
+      "type": "form",
+      "title": "New task",
+      "resource": "items",
+      "fields": [
+        "name"
+      ],
+      "actions": [
+        "send"
+      ]
+    }
+  },
+  "navigation": [
+    {
+      "label": "Tasks",
+      "view": "items"
+    },
+    {
+      "label": "New task",
+      "view": "create_item"
+    }
+  ]
+}

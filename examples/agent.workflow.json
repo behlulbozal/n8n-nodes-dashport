@@ -1,0 +1,89 @@
+{
+  "name": "Dashport — approval tool for an AI agent",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "6364f8bd-fb5d-485f-9882-8a483c488bf0",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "Ask the assigned reviewer for approval once. Report only the delivery receipt.",
+        "options": {
+          "maxIterations": 3
+        }
+      }
+    },
+    {
+      "id": "447bfa91-ec79-485d-872c-7afdcc464ac2",
+      "name": "Ask the assigned reviewer",
+      "type": "n8n-nodes-dashport.dashportTool",
+      "parameters": {
+        "operation": "approval",
+        "templateId": "",
+        "subject": "",
+        "requestId": "={{$execution.id + \"_\" + $itemIndex}}",
+        "variables": "{}",
+        "resource": "question",
+        "recipientMode": "subject",
+        "recipientOptions": {
+          "tenant": ""
+        },
+        "descriptionType": "manual",
+        "toolDescription": "Ask the preconfigured reviewer for approval once. This only requests a decision. Never report that the request was approved."
+      },
+      "typeVersion": 1,
+      "position": [
+        470,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the assigned reviewer": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

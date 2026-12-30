@@ -1,0 +1,380 @@
+{
+  "name": "Dashport — panel API and replies",
+  "active": false,
+  "nodes": [
+    {
+      "id": "76d0a897-9803-43fe-be99-22a86e1ff8e2",
+      "name": "Verify panel session",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dashport-me",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fe84ca99-0fc3-4c81-b9eb-4e38b4e95f55"
+    },
+    {
+      "id": "00f0f2e3-951c-47e4-b185-47d5949d613a",
+      "name": "Return verified identity",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "identity",
+        "resource": "success"
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "300bc179-0030-4107-8762-c30eb075b28b",
+      "name": "Load items",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dashport-items",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        210
+      ],
+      "webhookId": "bac691b6-fa77-4781-aa2b-a9ced343a61b"
+    },
+    {
+      "id": "fea834e4-f52c-4bbd-9cc8-91ae0ea09a30",
+      "name": "Example row — replace with your API",
+      "type": "n8n-nodes-base.set",
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"id\":\"1\",\"name\":\"First task\"}",
+        "options": {}
+      },
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        210
+      ]
+    },
+    {
+      "id": "ff85a2a0-f330-42e8-97fe-12e87404e676",
+      "name": "Return rows",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "list",
+        "resource": "success"
+      },
+      "typeVersion": 1,
+      "position": [
+        560,
+        210
+      ]
+    },
+    {
+      "id": "b28f5f15-edb0-4669-9535-a3e096f75082",
+      "name": "Receive form",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dashport-items",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        420
+      ],
+      "webhookId": "85e8e4f1-f266-4096-943e-fa5cb9e70187"
+    },
+    {
+      "id": "0d699a0a-0eba-49f8-87e0-1c6c8bb5dbe2",
+      "name": "Acknowledge form",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "ack",
+        "resource": "success"
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        420
+      ]
+    },
+    {
+      "id": "0ed9d984-587c-4a72-92fc-8497b5d38c11",
+      "name": "Register device",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dashport-register",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        630
+      ],
+      "webhookId": "c710360e-7c6c-40e9-bf60-3272b98e54e4"
+    },
+    {
+      "id": "1b361fb4-7822-4098-80a4-fe7cc7098140",
+      "name": "Confirm customer identity",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "confirm",
+        "resource": "session"
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        630
+      ]
+    },
+    {
+      "id": "28982044-5454-4777-b1a6-99e0f9c8fd66",
+      "name": "Return registration",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "data",
+        "resource": "success"
+      },
+      "typeVersion": 1,
+      "position": [
+        560,
+        630
+      ]
+    },
+    {
+      "id": "234cb14f-cbe2-4d28-aea1-1cfa29b5566c",
+      "name": "Read inbox",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dashport-questions",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        840
+      ],
+      "webhookId": "0a8cda97-3138-4a85-b4ea-81c2f17d37f5"
+    },
+    {
+      "id": "03254126-82be-41a7-9096-d3599f3f543d",
+      "name": "Pending questions",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "questions",
+        "resource": "session"
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        840
+      ]
+    },
+    {
+      "id": "c740e98d-4462-46dc-8a3e-7da7b55fd7f8",
+      "name": "Return inbox",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "data",
+        "resource": "success"
+      },
+      "typeVersion": 1,
+      "position": [
+        560,
+        840
+      ]
+    },
+    {
+      "id": "f091cc8d-ef2b-4f7b-b59d-83ec0ede6479",
+      "name": "Receive reply",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dashport-questions",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        1050
+      ],
+      "webhookId": "89cc7717-9d1a-49f2-b451-247fb3dcaf8c"
+    },
+    {
+      "id": "f2caa5ae-fdcd-40f0-b0e1-eedf85e64cc0",
+      "name": "Accept reply once",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "claim",
+        "resource": "session"
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        1050
+      ]
+    },
+    {
+      "id": "97a603af-11da-4b9e-b761-65e8597f0dec",
+      "name": "Acknowledge reply",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "ack",
+        "resource": "success"
+      },
+      "typeVersion": 1,
+      "position": [
+        560,
+        1050
+      ]
+    }
+  ],
+  "connections": {
+    "Verify panel session": {
+      "main": [
+        [
+          {
+            "node": "Return verified identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load items": {
+      "main": [
+        [
+          {
+            "node": "Example row — replace with your API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example row — replace with your API": {
+      "main": [
+        [
+          {
+            "node": "Return rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive form": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Register device": {
+      "main": [
+        [
+          {
+            "node": "Confirm customer identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm customer identity": {
+      "main": [
+        [
+          {
+            "node": "Return registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read inbox": {
+      "main": [
+        [
+          {
+            "node": "Pending questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pending questions": {
+      "main": [
+        [
+          {
+            "node": "Return inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive reply": {
+      "main": [
+        [
+          {
+            "node": "Accept reply once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept reply once": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

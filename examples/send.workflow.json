@@ -1,0 +1,59 @@
+{
+  "name": "Dashport — send a notification or question",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "447bfa91-ec79-485d-872c-7afdcc464ac2",
+      "name": "Send an approved question",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "send",
+        "templateId": "",
+        "subject": "",
+        "requestId": "={{$execution.id + \"_\" + $itemIndex}}",
+        "variables": "{}",
+        "resource": "notification",
+        "recipientMode": "subject",
+        "recipientOptions": {
+          "tenant": ""
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "Send an approved question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

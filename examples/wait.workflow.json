@@ -1,0 +1,144 @@
+{
+  "name": "Dashport — request a decision and wait",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "447bfa91-ec79-485d-872c-7afdcc464ac2",
+      "name": "Wait for a decision",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "sendAndWait",
+        "templateId": "",
+        "subject": "",
+        "requestId": "={{$execution.id + \"_\" + $itemIndex}}",
+        "variables": "{}",
+        "resource": "question",
+        "recipientMode": "subject",
+        "recipientOptions": {
+          "tenant": ""
+        },
+        "waitMinutes": 60
+      },
+      "typeVersion": 1,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "7742a12f-4f81-4fce-8b07-f4b67b2ed182",
+      "name": "Answered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fa6f6c50-7a9c-46c7-b726-eabe7253fcd8",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "answered",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "217e25fc-b76c-4c2b-b411-cef7898405f6",
+      "name": "Route the verified reply",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        780,
+        -100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "10c0a378-0fe9-4a2a-af1b-b03c0dbbdc0e",
+      "name": "Handle timeout or no delivery",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        780,
+        120
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "Wait for a decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for a decision": {
+      "main": [
+        [
+          {
+            "node": "Answered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answered?": {
+      "main": [
+        [
+          {
+            "node": "Route the verified reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle timeout or no delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

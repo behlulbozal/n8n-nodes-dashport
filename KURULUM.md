@@ -4,12 +4,14 @@ Bu paket kendi sunucunuzda çalışan n8n içindir. Web ve mobil panel, veriyi d
 
 ## Kurulum
 
-[Başarılı paket kontrolünün](https://github.com/behlulbozal/n8n-nodes-dashport/actions/workflows/ci.yml) çıktısını indirip açın. n8n servis hesabıyla, `.tgz` dosyasının olduğu dizinde çalıştırın.
+[Başarılı paket kontrolünün](https://github.com/behlulbozal/n8n-nodes-dashport/actions/workflows/ci.yml) çıktısını indirip açın. Boş bir eklenti dizinine kurmak için n8n servis hesabıyla, `.tgz` dosyasının olduğu dizinde çalıştırın.
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts ./n8n-nodes-dashport-1.1.0.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.1.0.tgz
 ```
+
+`--omit=peer` ile eklenti n8n’in sağladığı `n8n-workflow` modülünü kullanır. Bu kurulumu n8n 2.50.22 ile denedik. Mevcut dizinde başka eklentiler varsa onların gerektirdiği eş bağımlılıkları koruyun. Bu seçenek dizinin tamamına uygulanır.
 
 Docker kullanıyorsanız kalıcı n8n veri dizinini seçin. Aynı sürümü tüm worker ve webhook süreçlerine kurun. n8n’i yeniden başlatın. Mevcut 1.0 akışları JSON alanlarını korur. Yeni seçim alanları için Dashport node’unun 1.1 sürümünü kullanın.
 

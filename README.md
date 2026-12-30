@@ -11,13 +11,15 @@ Connect a [Dashport](https://dashport.org) web or mobile panel to an n8n workflo
 This package targets self-hosted n8n. We tested the example workflows, signed downloads and signed waits with n8n 2.50.22. [n8n Cloud requires verification](https://docs.n8n.io/integrations/community-nodes/installation/). This repository does not imply approval or npm availability.
 
 1. Download the package artifact from a successful [Package checks run](https://github.com/behlulbozal/n8n-nodes-dashport/actions/workflows/ci.yml) and unzip it, or build the tarball from source with Node.js 24 and `npm ci --ignore-scripts && npm run check && npm pack --ignore-scripts`.
-2. As the n8n service user, run the commands below from the directory containing the tarball. In Docker, use the mounted n8n data directory. Install the same version on all workers and webhook processors.
+2. For a fresh nodes directory, run the commands below as the n8n service user from the directory containing the tarball. In Docker, use the mounted n8n data directory. Install the same version on all workers and webhook processors.
 3. Restart n8n. Once the package is published, self-hosted administrators can also install `n8n-nodes-dashport` from Settings → Community Nodes. See the [n8n installation guide](https://docs.n8n.io/integrations/community-nodes/installation/manual-install/).
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts ./n8n-nodes-dashport-1.1.0.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.1.0.tgz
 ```
+
+The tested n8n host supplies `n8n-workflow`. Use `--omit=peer` to avoid installing a separate copy. This option applies to the entire nodes directory. Preserve any peer dependencies required by other packages when upgrading a shared installation.
 
 The examples start inactive. Configure credentials before publishing. Existing v1 nodes keep their JSON inputs. Use node version 1.1 for field mapping and recipient pickers. Users of the local 0.1 preview should import the new examples and reselect credentials. The former Dashport Respond node is now under **Dashport → Response** and **Dashport → Error**.
 

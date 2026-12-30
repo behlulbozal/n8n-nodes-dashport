@@ -4,7 +4,7 @@ import { PanelError, recipient, request, uuid } from './api';
 import { reference } from './continuation';
 import { claim } from './replies';
 
-import { getUsers, recipientId } from './directory';
+import { getUsers, recipientId, roleRecipient } from './directory';
 import { filePayload } from './files';
 import { approved, inputVariables, listTemplates, templateTypes } from './templates';
 
@@ -109,8 +109,17 @@ async function send(ctx: IExecuteFunctions, index: number, operation: string, te
 			},
 		};
 	}
-	const byId = param('recipientMode') === 'id';
-	if (byId) {
+	if (operation === 'sendToRole') {
+		const role = param('recipientRole');
+		const configured = ctx.getNode().parameters;
+		if (configured?.operation !== operation || configured.recipientRole !== role) {
+			throw new UserError('Choose a fixed role in the workflow editor');
+		}
+		if (isAgent(ctx) && configured.templateId !== template) {
+			throw new UserError('Choose a fixed notification template for this AI tool');
+		}
+		payload.recipient = roleRecipient(role);
+	} else if (param('recipientMode') === 'id') {
 		const recipient_id = String(param('recipientId'));
 		if (!recipientId.test(recipient_id)) throw new UserError('Select an ID returned by Get Users');
 		payload.recipient = { recipient_id };

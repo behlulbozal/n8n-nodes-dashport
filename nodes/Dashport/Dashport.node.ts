@@ -4,7 +4,7 @@ import { PanelError } from './api';
 import { respond, responses } from './respond';
 import { isAgent, run, templateReader } from './actions';
 import { approvedTemplates, templateVariables } from './templates';
-import { registeredRecipients } from './directory';
+import { recipientRoles, registeredRecipients } from './directory';
 import { resumeWebhook } from './continuation';
 import type {
 	IWebhookFunctions,
@@ -16,7 +16,13 @@ import type {
 } from 'n8n-workflow';
 
 const direct = ['send', 'sendAndWait', 'approval', 'form', 'choice', 'file', 'refresh', 'openPage'];
-const sendOnly = { show: { operation: [...direct, 'broadcast'] } };
+const sendOnly = { show: { operation: [...direct, 'broadcast', 'sendToRole'] } };
+const rolePicker = {
+	type: 'options' as const,
+	default: '',
+	noDataExpression: true,
+	displayOptions: { show: { operation: ['sendToRole'] } },
+};
 const userOnly = { show: { operation: ['users'] } };
 const singlePage = { show: { operation: ['users'], returnAll: [false] } };
 const binaryOnly = { show: { operation: ['file'], fileSource: ['binary'] } };
@@ -28,7 +34,16 @@ const rawVariables = {
 	default: '{}',
 	description: 'Exact approved variable names with string values',
 };
-const toolOperations = ['send', 'approval', 'choice', 'form', 'openPage', 'templates', 'panels'];
+const toolOperations = [
+	'send',
+	'sendToRole',
+	'approval',
+	'choice',
+	'form',
+	'openPage',
+	'templates',
+	'panels',
+];
 
 export class Dashport implements INodeType {
 	description: INodeTypeDescription = {
@@ -91,6 +106,7 @@ export class Dashport implements INodeType {
 					{ name: 'Refresh Widget', value: 'refresh', action: 'Request a widget refresh' },
 					{ name: 'Send File', value: 'file', action: 'Send a file from n8n or an approved HTTPS link' },
 					{ name: 'Send Notification or Question', value: 'send', action: 'Send a notification or question' },
+					{ name: 'Send to Role', value: 'sendToRole', action: 'Notify members of a fixed role' },
 				],
 			},
 			{
@@ -204,6 +220,15 @@ export class Dashport implements INodeType {
 				displayOptions: sendOnly,
 				description:
 					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+			},
+			{
+				...rolePicker,
+				displayName: 'Role Name or ID',
+				name: 'recipientRole',
+				required: true,
+				typeOptions: { loadOptionsMethod: 'recipientRoles' },
+				description:
+					'Choose a fixed team or UI role. Dashport checks membership and connected devices at delivery time.',
 			},
 			{
 				displayName: 'Recipient',
@@ -457,15 +482,22 @@ export class Dashport implements INodeType {
 	};
 
 	methods = {
-		loadOptions: { approvedTemplates, registeredRecipients, templateVariables },
+		loadOptions: { approvedTemplates, recipientRoles, registeredRecipients, templateVariables },
 	};
 
 	constructor() {
-		// The AI picker must not offer webhook replies, bulk sends, file links,
+		// The AI picker must not offer webhook replies, recipient lists, file links,
 		// registration or a suspension of the agent's own execution.
 		const properties = this.description.properties.flatMap((property) => {
 			const operations = property.displayOptions?.show?.operation;
 			if (operations && !operations.some((value) => toolOperations.includes(String(value)))) return [];
+			if (property.name === 'templateId') {
+				// Keep the agent's audience and notification template under workflow control.
+				return [
+					{ ...property, displayOptions: { show: { operation: direct } } },
+					{ ...property, ...rolePicker, description: 'Select a fixed, approved notification for this role' },
+				];
+			}
 			if (!property.options || !['resource', 'operation'].includes(property.name)) return [property];
 			const permitted = property.name === 'resource' ? ['notification', 'panel', 'question'] : toolOperations;
 			const options = property.options.filter(
@@ -487,7 +519,7 @@ export class Dashport implements INodeType {
 		});
 		const replacements = {
 			description:
-				'Send an approved notification or question to one recipient or inspect approved templates and panel targets',
+				'Notify a configured role, send an individual notification or question, or inspect approved templates and panel targets',
 			properties,
 			webhooks: [],
 		};
@@ -505,7 +537,7 @@ export class Dashport implements INodeType {
 		if (isAgent(this) && (wait || !toolOperations.includes(op))) {
 			throw new NodeOperationError(
 				this.getNode(),
-				'Use a single-recipient question, notification, page or template/panel lookup as an AI tool',
+				'Use a fixed role notification, individual question, notification, page or template/panel lookup as an AI tool',
 			);
 		}
 		if (responses.includes(op)) return await respond(this);
@@ -515,8 +547,11 @@ export class Dashport implements INodeType {
 				'Turn off Execute Once so n8n can persist the timeout result',
 			);
 		}
-		if ((wait || op === 'broadcast') && this.getInputData().length !== 1) {
-			throw new NodeOperationError(this.getNode(), 'Use one input per broadcast or waiting execution');
+		if ((wait || op === 'broadcast' || op === 'sendToRole') && this.getInputData().length !== 1) {
+			throw new NodeOperationError(
+				this.getNode(),
+				'Use one input per role send, broadcast or waiting execution',
+			);
 		}
 		const templates = templateReader(this);
 		const results: INodeExecutionData[] = [];

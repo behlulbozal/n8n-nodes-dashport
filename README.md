@@ -4,7 +4,7 @@
 
 Connect a [Dashport](https://dashport.org) web or mobile panel to an n8n workflow over HTTPS. Return data for a screen, receive a submitted form, or send an approval request and wait for the person to answer. The integration needs no database credentials.
 
-**Dashport Trigger** accepts requests from a panel. **Dashport** sends notifications, processes authenticated user actions and returns responses. Add **Dashport Tool** to an AI Agent for a limited set of single-recipient actions and lookups.
+**Dashport Trigger** accepts requests from a panel. **Dashport** sends notifications, processes authenticated user actions and returns responses. Add **Dashport Tool** to an AI Agent for individual requests, notifications to a preset role and approved lookups.
 
 ## Installation
 
@@ -16,7 +16,7 @@ This package targets self-hosted n8n. We tested the example workflows, signed do
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.1.0.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.0.tgz
 ```
 
 The tested n8n host supplies `n8n-workflow`. Use `--omit=peer` to avoid installing a separate copy. This option applies to the entire nodes directory. Preserve any peer dependencies required by other packages when upgrading a shared installation.
@@ -51,7 +51,7 @@ The trigger supports GET, POST, PUT, PATCH and DELETE. Use `$json.identity` for 
 
 | Dashport resource | What you can do |
 | --- | --- |
-| Notification | Send an approved notification or question, open its reviewed page, share an input document or HTTPS file link, request a widget refresh or broadcast |
+| Notification | Notify a team or UI role, send an individual notification or question, open its reviewed page, share a file, request a widget refresh or broadcast to selected users |
 | Question | Request approval, present a choice, collect a form or send and wait for a response |
 | Panel | Get panels and widgets, list approved templates or get eligible recipients |
 | Panel Session | Confirm a device, list pending items or claim a reply. Connect these operations directly to a protected trigger |
@@ -86,6 +86,25 @@ Interactive items appear in the web and mobile inbox for up to 24 hours. Dismiss
 - [Refresh Widget](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/refresh.workflow.json) requests a refresh after the user's confirmation. For the sample panel, choose page `overview` and widget `open_tasks`.
 - [Broadcast](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/broadcast.workflow.json) sends a plain notification to 1–30 explicitly selected recipients. Pick them in the editor or supply an array of eligible IDs by expression. The example checks individual `data.receipts`, including partial and missing deliveries. Platform rate limits apply.
 
+### Send to Role
+
+In package 1.2.0, choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
+
+For example, these node parameters target the team owner. Replace the example template UUID with an approved revision and supply any required variables.
+
+```json
+{
+  "resource": "notification",
+  "operation": "sendToRole",
+  "recipientRole": "role:owner",
+  "templateId": "11111111-1111-4111-8111-111111111111"
+}
+```
+
+The workflow stores one selector, such as `role:owner` or `ui_role:accounting`. Each event makes a single send request. Dashport resolves current membership and eligible devices. After switching phones, sign in, allow notifications and open the panel to confirm the new device. The n8n workflow stays the same.
+
+Use one input item per event and at most 30 eligible devices. Check the aggregate `data.status` and `data.sent`. A `no_recipients` receipt means no eligible device matched. Check role membership, panel access and a confirmed, active device binding. You can skip **Get Users** for this operation. Questions, waits, file links and widget refreshes still require individual recipients.
+
 ### Send File
 
 [Send File](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/file.workflow.json) creates a small text document. Replace its first two processing steps with a PDF generator or another source of n8n binary data.
@@ -107,12 +126,12 @@ A reply is consumed once. Replays are rejected. Dashport keeps the encrypted pro
 
 ## AI Agent
 
-Import [the agent example](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/agent.workflow.json), connect your chosen chat model to the AI Agent and configure the approval template and recipient in Dashport Tool. Keep the recipient and template under workflow control. The tool can send individual requests and look up approved templates or targets. It cannot broadcast, list recipients, process a claim or suspend the agent. An approval request is not an approval. Process the actual reply in the panel workflow.
+Import [the agent example](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/agent.workflow.json), connect your chosen chat model to the AI Agent and configure the approval template and recipient in Dashport Tool. Process the actual approval reply in the panel workflow. For **Send to Role**, the workflow editor must fix the operation, role and template. Expressions and model-selected values are rejected in those fields. The tool can look up approved templates or targets. Broadcast, recipient lists, claims and waiting executions remain unavailable to the agent.
 
 ## Maintainers
 
 Run `npm ci --ignore-scripts` and `npm run check` to lint, compile, test, scan and inspect the package. Run `npm run dev` for the n8n editor. The package has no external runtime dependencies.
 
-The [publish workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/.github/workflows/publish.yml) runs only for a matching version tag such as `v1.1.0`. Configure npm trusted publishing for this repository and `publish.yml`, or use a short-lived, package-scoped GitHub Actions secret named `NPM_TOKEN` for the first publication. The workflow publishes with provenance. After publication, run `npx @n8n/scan-community-package n8n-nodes-dashport@1.1.0` and follow [n8n's verification instructions](https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
+The [publish workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/.github/workflows/publish.yml) runs only for a matching version tag such as `v1.2.0`. Configure npm trusted publishing for this repository and `publish.yml`, or use a short-lived, package-scoped GitHub Actions secret named `NPM_TOKEN` for the first publication. The workflow publishes with provenance. After publication, run `npx @n8n/scan-community-package n8n-nodes-dashport@1.2.0` and follow [n8n's verification instructions](https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
 
 [MIT license](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/LICENSE)

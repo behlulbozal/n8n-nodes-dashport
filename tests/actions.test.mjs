@@ -65,6 +65,7 @@ function execution(parameters, replies, item = {}, type = 'dashport') {
 		run: async () => (await node.execute.call(ctx))[0][0].json,
 		picker: () => node.methods.loadOptions.approvedTemplates.call(ctx),
 		users: () => node.methods.loadOptions.registeredRecipients.call(ctx),
+		roles: () => node.methods.loadOptions.recipientRoles.call(ctx),
 		variables: () => node.methods.loadOptions.templateVariables.call(ctx),
 	};
 }
@@ -145,6 +146,118 @@ test('open page by recipient ID omits the subject and tenant', async () => {
 	const invalid = execution({ ...params, recipientId: 'missing' }, []);
 	await assert.rejects(invalid.run, /Get Users/);
 	assert.equal(invalid.calls.length, 0);
+});
+
+test('role picker distinguishes team and UI roles without reading or exposing user identities', async () => {
+	const role = { type: 'role', key: 'admin', name: 'Admin', internal: 'ignored' };
+	const ui = { ...role, type: 'ui_role' };
+	const ctx = execution({}, [{ data: [role, ui] }]);
+	const options = await ctx.roles();
+	assert.deepEqual(ctx.calls, [{ method: 'GET', url: api + 'roles', body: undefined }]);
+	assert.deepEqual(
+		options.map((o) => o.value),
+		['role:admin', 'ui_role:admin'],
+	);
+	assert.notEqual(options[0].name, options[1].name);
+	assert.ok(!JSON.stringify(options).includes('ignored'));
+	for (const data of [null, [null], [role, role], [{ ...role, type: 'user' }], [{ ...ui, key: '*' }]]) {
+		await assert.rejects(execution({}, [{ data }]).roles, /role/);
+	}
+});
+
+test('Send to Role posts one selector and returns the aggregate receipt, including an empty audience', async () => {
+	for (const [type, recipientRole, recipient, status, sent] of [
+		['dashport', 'role:owner', { role: 'owner' }, 'sent', 2],
+		['dashportTool', 'ui_role:accounting', { ui_role: 'accounting' }, 'no_recipients', 0],
+	]) {
+		const params = { ...send, operation: 'sendToRole', recipientRole };
+		const receipt = { id: delivery, status, sent };
+		const ctx = execution(
+			params,
+			[templates(null), { data: receipt }],
+			{ recipientRole: 'role:viewer' },
+			type,
+		);
+		assert.deepEqual(await ctx.run(), { data: { ...receipt, request_id: send.requestId } });
+		assert.deepEqual(ctx.calls, [
+			{ method: 'GET', url: api + 'templates', body: undefined },
+			{
+				method: 'POST',
+				url: api + 'send',
+				body: { template_id: templateId, request_id: send.requestId, variables: send.variables, recipient },
+			},
+		]);
+	}
+});
+
+test('role sends require one item, a fixed role and an approved plain notification', async () => {
+	const params = { ...send, operation: 'sendToRole', recipientRole: 'role:editor' };
+	const batch = execution(params, [], [{}, {}]);
+	await assert.rejects(batch.run, /one input/);
+	assert.equal(batch.calls.length, 0);
+	for (const recipientRole of [
+		'',
+		'*',
+		'role:all',
+		'ui_role:2',
+		'ui_role:' + 'a'.repeat(65),
+		['role:owner'],
+	]) {
+		const invalid = execution({ ...params, recipientRole }, []);
+		await assert.rejects(invalid.run, /role/);
+		assert.equal(invalid.calls.length, 0);
+	}
+	for (const type of ['approval', 'form', 'file', 'refresh', 'confirm', 'choice', 'text']) {
+		const invalid = execution(params, [templates(type), templates(type)]);
+		assert.deepEqual(await invalid.picker(), []);
+		await assert.rejects(invalid.run, /approved template/);
+		assert.ok(invalid.calls.every((call) => call.method === 'GET'));
+	}
+});
+
+test('AI tools cannot resolve the operation, role or role template from a model or expression', async () => {
+	const params = { ...send, operation: 'sendToRole', recipientRole: 'role:admin' };
+	for (const field of ['operation', 'recipientRole', 'templateId']) {
+		const fixture = execution(params, [], {}, 'dashportTool');
+		const raw = fixture.ctx.getNode();
+		fixture.ctx.getNode = () => ({ ...raw, parameters: { ...params, [field]: '={{ $fromAI("target") }}' } });
+		await assert.rejects(fixture.run, /fixed/);
+		assert.equal(fixture.calls.length, 0);
+	}
+});
+
+test('role configuration exposes the fixed picker and hides all individual and broadcast inputs', () => {
+	const d = node.description;
+	const tool = d.usableAsTool.replacements;
+	const params = {
+		resource: 'notification',
+		operation: 'sendToRole',
+		recipientRole: 'role:owner',
+		templateId,
+	};
+	for (const properties of [d.properties, tool.properties]) {
+		for (const typeVersion of d.version) {
+			const values = NodeHelpers.getNodeParameters(properties, params, true, false, { typeVersion }, d);
+			assert.equal(values.recipientRole, params.recipientRole);
+			assert.equal(values.templateId, templateId);
+			for (const key of [
+				'subject',
+				'recipientOptions',
+				'recipientMode',
+				'recipientId',
+				'recipients',
+				'waitMinutes',
+			])
+				assert.equal(values[key], undefined);
+		}
+		const role = properties.find((p) => p.name === 'recipientRole');
+		assert.ok(role.required && role.noDataExpression);
+		assert.equal(role.typeOptions.loadOptionsMethod, 'recipientRoles');
+	}
+	const fixed = tool.properties.find(
+		(p) => p.name === 'templateId' && p.displayOptions.show.operation.includes('sendToRole'),
+	);
+	assert.ok(fixed.required && fixed.noDataExpression);
 });
 
 test('broadcast reports individual failures and reuses request IDs when retrying in a different order', async () => {

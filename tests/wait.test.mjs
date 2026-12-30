@@ -170,13 +170,22 @@ test('wait is bounded, never suspends for zero recipients and rejects an insecur
 	assert.equal(batch.calls.length, 0);
 });
 
-test('AI tool picker exposes only the supported single-recipient and lookup operations', async () => {
+test('AI tool picker exposes only individual actions, fixed role notifications and supported lookups', async () => {
 	const props = action.description.usableAsTool.replacements.properties;
 	const values = props
 		.filter((p) => p.name === 'operation')
 		.flatMap((p) => p.options.map((o) => o.value))
 		.sort();
-	assert.deepEqual(values, ['approval', 'choice', 'form', 'openPage', 'panels', 'send', 'templates']);
+	assert.deepEqual(values, [
+		'approval',
+		'choice',
+		'form',
+		'openPage',
+		'panels',
+		'send',
+		'sendToRole',
+		'templates',
+	]);
 	const agent = context({ operation: 'approval' });
 	agent.getNode = () => ({ type: 'n8n-nodes-dashport.dashportTool', name: 'Request approval' });
 	assert.equal((await execute(agent)).status, 'sent');

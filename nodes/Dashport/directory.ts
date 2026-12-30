@@ -9,6 +9,40 @@ import { request } from './api';
 export const recipientId = /^[a-f0-9]{64}$/;
 type Reader = IExecuteFunctions | ILoadOptionsFunctions;
 
+// Keep the two namespaces distinct even when an organization defines a UI role
+// with the same key as a team role. The platform resolves membership on send.
+export function roleRecipient(value: unknown): IDataObject {
+	if (typeof value === 'string') {
+		if (/^role:(owner|admin|editor|publisher|viewer)$/.test(value)) return { role: value.slice(5) };
+		if (/^ui_role:[a-z][a-z0-9_]{0,63}$/.test(value)) return { ui_role: value.slice(8) };
+	}
+	throw new UserError('Choose a team or UI role from the Dashport role list');
+}
+
+export async function recipientRoles(this: ILoadOptionsFunctions) {
+	const { data } = await request(this, 'roles');
+	if (!Array.isArray(data)) throw new UserError('Invalid role list from Dashport');
+	const seen = new Set<string>();
+	return data.map((row) => {
+		if (
+			!['role', 'ui_role'].includes(row?.type) ||
+			typeof row.key !== 'string' ||
+			typeof row.name !== 'string' ||
+			!row.name.trim()
+		)
+			throw new UserError('Invalid role list from Dashport');
+		const value = row.type + ':' + row.key;
+		roleRecipient(value);
+		if (seen.has(value)) throw new UserError('Duplicate role in Dashport role list');
+		seen.add(value);
+		return {
+			name: (row.type === 'role' ? 'Team · ' : 'UI · ') + row.name.trim(),
+			description: value,
+			value,
+		};
+	});
+}
+
 async function page(ctx: Reader, limit: number, cursor: string) {
 	if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor && !recipientId.test(cursor))) {
 		throw new UserError('Use a limit of 1–100 and a cursor returned by Get Users');

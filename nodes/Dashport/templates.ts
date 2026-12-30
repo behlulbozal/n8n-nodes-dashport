@@ -15,6 +15,7 @@ export const templateTypes: Record<string, (string | null)[]> = {
 	refresh: ['refresh'],
 	openPage: [null],
 	broadcast: [null],
+	sendToRole: [null],
 	sendAndWait: answerTypes,
 	send: [null, ...answerTypes],
 };

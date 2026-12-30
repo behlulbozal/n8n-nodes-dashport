@@ -48,10 +48,10 @@ export function variables(input: unknown) {
 				!/^[a-z][a-z0-9_]{0,31}$/.test(key) ||
 				typeof value !== 'string' ||
 				!value ||
-				Array.from(value).length > 40,
+				Array.from(value).length > 2000,
 		)
 	) {
-		throw new UserError('Use at most five named variables with string values of 1–40 characters');
+		throw new UserError('Use at most five named variables with string values of 1–2000 characters');
 	}
 	return values as IDataObject;
 }
@@ -92,13 +92,16 @@ export async function request(
 	}
 	const status = result.statusCode;
 	if (status !== 200 || !result.body || typeof result.body !== 'object') {
+		const retry = result.body?.retry_after;
 		const reasons: Record<number, string> = {
 			401: 'Invalid or revoked sender key',
 			403: 'Permission denied',
 			404: 'Question or recipient unavailable',
 			409: 'Duplicate question reply or conflicting request ID',
 			422: 'Check the approved template, variables, identity and challenge',
-			429: 'Rate limit exceeded',
+			429: typeof retry === 'number' && Number.isInteger(retry) && retry > 0 && retry <= 86401
+				? 'Rate limit exceeded. Try again in ' + retry + ' seconds with the same request ID'
+				: 'Rate limit exceeded',
 			503: 'Notification service unavailable',
 		};
 		// Sender-key errors belong to the workflow owner. A 401 to the panel would log the customer out.

@@ -30,7 +30,7 @@ function formAnswer(fields: unknown, value: unknown) {
 		if (
 			typeof input !== 'string' ||
 			(field.required && !input.trim()) ||
-			Array.from(input.trim()).length > 500
+			Array.from(input.trim()).length > 2000
 		)
 			invalid();
 		result[name] = input.trim();
@@ -58,7 +58,7 @@ async function validate(
 		return answer;
 	}
 	if (typeof answer !== 'string') invalid();
-	if (type === 'text' && answer.trim() && Array.from(answer.trim()).length <= 500) return answer.trim();
+	if (type === 'text' && answer.trim() && Array.from(answer.trim()).length <= 2000) return answer.trim();
 	if (type === 'confirm' && ['yes', 'no'].includes(answer)) return answer;
 	if (type === 'approval' && ['approve', 'reject', 'clarify'].includes(answer)) return answer;
 	if ((type === 'file' && answer === 'opened') || (type === 'refresh' && answer === 'refreshed'))

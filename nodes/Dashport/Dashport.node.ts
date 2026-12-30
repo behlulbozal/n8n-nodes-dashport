@@ -37,6 +37,7 @@ const rawVariables = {
 const toolOperations = [
 	'send',
 	'sendToRole',
+	'teamReply',
 	'approval',
 	'choice',
 	'form',
@@ -117,18 +118,19 @@ export class Dashport implements INodeType {
 				default: 'sendAndWait',
 				displayOptions: { show: { resource: ['question'] } },
 				options: [
+					{ name: 'Get Team Reply', value: 'teamReply', action: 'Get the reply to a team question' },
 					{ name: 'Request Form Input', value: 'form', action: 'Request a form response' },
+					{
+						name: 'Send and Wait for Response',
+						value: 'sendAndWait',
+						action: 'Send and wait for a response',
+					},
 					{
 						name: 'Send Approval Request',
 						value: 'approval',
 						action: 'Request approval rejection or clarification',
 					},
 					{ name: 'Send Multiple Choice', value: 'choice', action: 'Ask the user to choose an option' },
-					{
-						name: 'Send and Wait for Response',
-						value: 'sendAndWait',
-						action: 'Send and wait for a response',
-					},
 				],
 			},
 			{
@@ -206,6 +208,15 @@ export class Dashport implements INodeType {
 					{ name: 'Yes or No', value: 'confirm' },
 				],
 				description: 'Filter approved templates and require this response type before sending',
+			},
+			{
+				displayName: 'Delivery ID',
+				name: 'deliveryId',
+				type: 'string',
+				default: '',
+				required: true,
+				displayOptions: { show: { operation: ['teamReply'] } },
+				description: 'The delivery ID returned by Send to Role. Use the same sender credential within 24 hours.',
 			},
 			{
 				displayName: 'Approved Template Name or ID',
@@ -394,6 +405,25 @@ export class Dashport implements INodeType {
 				],
 			},
 			{
+				displayName: 'Include Conversation',
+				name: 'includeConversation',
+				required: true,
+				type: 'boolean',
+				noDataExpression: true,
+				default: false,
+				displayOptions: { show: { operation: ['sendToRole', 'send', 'sendAndWait', 'approval', 'choice', 'form'] } },
+				description: 'Whether to include earlier messages above the answer field of a question',
+			},
+			{
+				displayName: 'Conversation',
+				name: 'conversation',
+				type: 'json',
+				required: true,
+				default: '[]',
+				displayOptions: { show: { operation: ['sendToRole', 'send', 'sendAndWait', 'approval', 'choice', 'form'], includeConversation: [true] } },
+				description: 'Up to 20 messages in chronological order. Each has role (user or assistant) and content (up to 2000 characters).',
+			},
+			{
 				displayName: 'Request ID',
 				name: 'requestId',
 				type: 'string',
@@ -495,7 +525,7 @@ export class Dashport implements INodeType {
 				// Keep the agent's audience and notification template under workflow control.
 				return [
 					{ ...property, displayOptions: { show: { operation: direct } } },
-					{ ...property, ...rolePicker, description: 'Select a fixed, approved notification for this role' },
+					{ ...property, ...rolePicker, description: 'Select a fixed, approved notification or team question for this role' },
 				];
 			}
 			if (!property.options || !['resource', 'operation'].includes(property.name)) return [property];
@@ -519,7 +549,7 @@ export class Dashport implements INodeType {
 		});
 		const replacements = {
 			description:
-				'Notify a configured role, send an individual notification or question, or inspect approved templates and panel targets',
+				'Send a notification or question, get a team reply, or inspect approved templates and panel targets',
 			properties,
 			webhooks: [],
 		};

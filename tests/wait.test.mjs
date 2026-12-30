@@ -184,6 +184,7 @@ test('AI tool picker exposes only individual actions, fixed role notifications a
 		'panels',
 		'send',
 		'sendToRole',
+		'teamReply',
 		'templates',
 	]);
 	const agent = context({ operation: 'approval' });

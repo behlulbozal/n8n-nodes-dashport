@@ -16,7 +16,7 @@ This package targets self-hosted n8n. We tested the example workflows, signed do
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.1.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.3.0.tgz
 ```
 
 The tested n8n host supplies `n8n-workflow`. Use `--omit=peer` to avoid installing a separate copy. This option applies to the entire nodes directory. Preserve any peer dependencies required by other packages when upgrading a shared installation.
@@ -62,7 +62,7 @@ End each panel branch with Response or Error. For an empty list, pass one item w
 
 ## Notifications and replies
 
-For plain notifications, sign in to Dashport and allow notifications on your phone. By default, this registers the phone for accessible published panels in your Dashport list. You can mute each panel in Notifications. Only customer-specific messages and interactive requests require a verified customer session. Create a template for a page the recipient can access, choose its interaction, and submit it for review. A reviewer must approve the exact revision.
+For plain notifications, sign in to Dashport and allow notifications on your phone. By default, this registers the phone for accessible published panels in your Dashport list. You can mute each panel in Notifications. Team questions use the Dashport account. Customer workflows use a verified customer session. Choose a template for an accessible page and check that its exact revision is approved. The platform can approve valid templates automatically.
 
 ### Choose a template and recipients
 
@@ -73,10 +73,10 @@ For plain notifications, sign in to Dashport and allow notifications on your pho
 | Reviewed interaction | Reply in `$json.data.answer` |
 | --- | --- |
 | Yes or no | `yes` or `no` |
-| Text | 1–500 trimmed characters |
+| Text | 1–2,000 trimmed characters |
 | Approval | `approve`, `reject` or `clarify` |
 | Multiple choice | One of 2–10 reviewed options |
-| Form | Object with 1–8 reviewed text fields, each up to 500 characters |
+| Form | Object with 1–8 reviewed text fields, each up to 2,000 characters |
 | File | `opened` after the user asks to open the approved HTTPS link. This does not verify download |
 | Refresh | `refreshed` after the user refreshes the selected KPI, line or bar widget |
 
@@ -88,7 +88,7 @@ Interactive items appear in the web and mobile inbox for up to 24 hours. Dismiss
 
 ### Send to Role
 
-In package 1.2.0 or later, choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
+In package 1.2.0 or later, choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification or team question and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
 
 For example, these node parameters target the team owner. Replace the example template UUID with an approved revision and supply any required variables.
 
@@ -103,7 +103,28 @@ For example, these node parameters target the team owner. Replace the example te
 
 The workflow stores one selector, such as `role:owner` or `ui_role:accounting`. Each event makes a single send request. Dashport resolves current membership and eligible devices. After switching phones, sign in to Dashport and allow notifications. The new phone registers automatically. The n8n workflow stays the same.
 
-Use one input item per event and at most 30 eligible devices. Check the aggregate `data.status` and `data.sent`. A `no_recipients` receipt means no eligible device matched. Check role membership, the installed panel and the phone’s notification settings. You can skip **Get Users** for this operation. Questions, waits, file links and widget refreshes still require individual recipients.
+Use one input item per event and at most 30 eligible devices. Check the aggregate `data.status` and `data.sent`. A `no_recipients` receipt means no eligible device matched. Check role membership, the installed panel and the phone’s notification settings. You can skip **Get Users** for this operation. Customer questions, waits, file links and widget refreshes require individual recipients.
+
+### Team questions and optional conversation
+
+In **Notifications and questions**, create a template with a team response type. Choose text, yes/no, approval, choice or form. When using the API, set `team_answer_type` and leave the customer workflow field `answer_type` unset. Plain notifications just open the target panel.
+
+In n8n package 1.3.0 or later, use **Notification → Send to Role** with a role and an approved team question. A text variable or text answer can contain up to 2,000 characters. A template can set a smaller limit. The rendered question body allows 2,400 characters, with up to 500 shown in the notification preview.
+
+To include earlier messages, enable **Include Conversation** and set **Conversation** to a list in chronological order. The API field is `conversation`. For example
+
+```json
+[
+  {"role":"user","content":"Can you install it tomorrow?"},
+  {"role":"assistant","content":"I will ask the team."}
+]
+```
+
+History is optional. Use at most 20 messages with up to 2,000 characters per message and 24,000 JSON bytes in total. Include only information suitable for the entire role. The recipient can expand **Conversation history** above the answer field. The phone notification preview omits the history.
+
+Tapping the notification opens that question. Choose **Later** to leave it in **Pending questions** on the home screen and in the panel. The first reply closes the question for the team. Owners and admins can view **Team replies** in the panel notification settings.
+
+Use **Question → Get Team Reply** with the original send result’s `data.id` and the same sender key. If `data.status` is `pending`, check again later. Only use `data.answer` when the status is `answered`. Replies are available for 24 hours from the send time. After expiry the API returns `expired` or 404 once purged. The send step returns immediately. Reading a reply does not resume an earlier workflow run.
 
 ### Send File
 
@@ -114,7 +135,7 @@ Use one input item per event and at most 30 eligible devices. Check the aggregat
 
 Anyone holding a signed URL can download the file until the link expires or the file is removed. Avoid logging these URLs. Opening the file does not revoke a link. Creating a fresh signature changes the payload, so check the prior delivery before retrying.
 
-## Wait for a reply
+## Wait for a customer workflow reply
 
 Import [the waiting workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/wait.workflow.json). Keep the panel workflow active. Both workflows must use the same n8n instance and sender credential. Set the public webhook base to HTTPS and allow n8n to reach its own signed waiting webhooks. This operation requires n8n's signed resume URL support.
 
@@ -132,6 +153,6 @@ Import [the agent example](https://github.com/behlulbozal/n8n-nodes-dashport/blo
 
 Run `npm ci --ignore-scripts` and `npm run check` to lint, compile, test, scan and inspect the package. Run `npm run dev` for the n8n editor. The package has no external runtime dependencies.
 
-The [publish workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/.github/workflows/publish.yml) runs only for a matching version tag such as `v1.2.1`. npm trusts this repository’s `publish.yml` workflow. Release 1.2.1 and later use GitHub Actions to publish with provenance. After publication, run `npx @n8n/scan-community-package n8n-nodes-dashport@1.2.1` and follow [n8n's verification instructions](https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
+The [publish workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/.github/workflows/publish.yml) runs only for a matching version tag such as `v1.3.0`. npm trusts this repository’s `publish.yml` workflow. Release 1.3.0 and later use GitHub Actions to publish with provenance. After publication, run `npx @n8n/scan-community-package n8n-nodes-dashport@1.3.0` and follow [n8n's verification instructions](https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
 
 [MIT license](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/LICENSE)

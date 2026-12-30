@@ -23,6 +23,7 @@ export const templateTypes: Record<string, (string | null)[]> = {
 type Template = {
 	id: string;
 	answer_type: string | null;
+	team_answer_type?: string | null;
 	answer_config?: { origin?: string; widget_id?: string };
 	target_view?: string;
 	title: string;
@@ -46,6 +47,13 @@ function allowedAnswers(operation: string, type?: unknown) {
 	return [type];
 }
 
+function matches(row: Template, operation: string, types: (string | null)[] | undefined) {
+	if (row.team_answer_type != null) {
+		return operation === 'sendToRole' && row.answer_type === null && answerTypes.includes(row.team_answer_type);
+	}
+	return !types || types.includes(row.answer_type);
+}
+
 export async function approvedTemplates(this: ILoadOptionsFunctions) {
 	const templates = await listTemplates(this);
 	const types = allowedAnswers(
@@ -53,7 +61,7 @@ export async function approvedTemplates(this: ILoadOptionsFunctions) {
 		this.getCurrentNodeParameter('questionType'),
 	);
 	return templates
-		.filter((row) => !types || types.includes(row.answer_type))
+		.filter((row) => matches(row, String(this.getCurrentNodeParameter('operation')), types))
 		.map((template) => {
 			const target = [template.target_view, template.answer_config?.widget_id, template.answer_config?.origin]
 				.filter(Boolean)
@@ -61,7 +69,7 @@ export async function approvedTemplates(this: ILoadOptionsFunctions) {
 			return {
 				name: [
 					template.title,
-					template.name + ' v' + template.revision + ' (' + (template.answer_type ?? 'notification') + ')',
+					template.name + ' v' + template.revision + ' (' + (template.team_answer_type ? 'team ' + template.team_answer_type : template.answer_type ?? 'notification') + ')',
 					target,
 				]
 					.filter(Boolean)
@@ -114,7 +122,7 @@ export function approved(
 	type?: unknown,
 ) {
 	const template = templates.find((row) => row.id === id);
-	if (!template || !allowedAnswers(operation, type)?.includes(template.answer_type)) {
+	if (!template || !matches(template, operation, allowedAnswers(operation, type))) {
 		throw new UserError('Choose an approved template matching this operation');
 	}
 	if (template.variables) {

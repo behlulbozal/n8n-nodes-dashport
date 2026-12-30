@@ -64,6 +64,31 @@ function group(input: unknown): string[] {
 	return ids;
 }
 
+function conversation(raw: unknown): IDataObject[] {
+	const invalid = () => new UserError('Provide 1–20 messages with role user or assistant and content up to 2000 characters');
+	let messages = raw;
+	if (typeof messages === 'string') {
+		try {
+			messages = JSON.parse(messages);
+		} catch {
+			throw invalid();
+		}
+	}
+	if (!Array.isArray(messages) || !messages.length || messages.length > 20) throw invalid();
+	const rows = messages.map((item) => {
+		if (
+			!item ||
+			!['user', 'assistant'].includes(item.role) ||
+			typeof item.content !== 'string' ||
+			!item.content.trim() ||
+			Array.from(item.content).length > 2000
+		) throw invalid();
+		return { role: item.role, content: item.content.trim() };
+	});
+	if (Buffer.byteLength(JSON.stringify(rows)) > 24000) throw new UserError('Conversation exceeds 24 KB');
+	return rows;
+}
+
 async function send(ctx: IExecuteFunctions, index: number, operation: string, templates: Templates) {
 	const param = (key: string) => ctx.getNodeParameter(key, index);
 	const template = String(param('templateId'));
@@ -74,6 +99,10 @@ async function send(ctx: IExecuteFunctions, index: number, operation: string, te
 		);
 	}
 	const values = inputVariables(ctx, index);
+	const includeConversation = ctx.getNodeParameter('includeConversation', index, false) === true;
+	if (includeConversation && !['sendToRole', 'send', 'sendAndWait', 'approval', 'choice', 'form'].includes(operation)) {
+		throw new UserError('Conversation history requires a question');
+	}
 	const payload: IDataObject = {
 		template_id: template,
 		request_id: id,
@@ -130,9 +159,13 @@ async function send(ctx: IExecuteFunctions, index: number, operation: string, te
 		);
 	}
 	// Keep the original generic send compatible with v1.0 platform installs.
-	if (operation !== 'send' || isAgent(ctx) || ctx.getNode().typeVersion >= 1.1) {
+	if (includeConversation || operation !== 'send' || isAgent(ctx) || ctx.getNode().typeVersion >= 1.1) {
 		const type = operation === 'sendAndWait' ? ctx.getNodeParameter('questionType', index, 'any') : undefined;
 		const target = approved(await templates(), template, operation, values, type);
+		if (includeConversation) {
+			if (!target.team_answer_type && !target.answer_type) throw new UserError('Choose a question template to include conversation history');
+			payload.conversation = conversation(param('conversation'));
+		}
 		if (operation === 'file') Object.assign(payload, filePayload(ctx, index, target.answer_config?.origin));
 	}
 	if (operation !== 'sendAndWait') return { data: await deliver(ctx, payload) };
@@ -161,6 +194,11 @@ export async function run(
 	const operation = String(ctx.getNodeParameter('operation', index));
 	if (operation === 'templates' || operation === 'panels') return await request(ctx, operation);
 	if (operation === 'users') return await getUsers(ctx, index);
+	if (operation === 'teamReply') {
+		const id = ctx.getNodeParameter('deliveryId', index);
+		if (typeof id !== 'string' || !uuid.test(id)) throw new UserError('Use the delivery ID from Send to Role');
+		return await request(ctx, 'deliveries/' + id + '/reply');
+	}
 	if (Object.hasOwn(templateTypes, operation)) return await send(ctx, index, operation, templates);
 	const identity = item.identity as IDataObject | undefined;
 	const user = recipient(identity?.subject, identity?.tenant);

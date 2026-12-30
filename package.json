@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-dashport",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Connect Dashport panels to HTTPS workflows, send approved notifications and handle replies.",
   "keywords": [
     "n8n-community-node-package",

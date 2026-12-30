@@ -52,6 +52,7 @@ function execution(parameters, replies, item = {}, type = 'dashport') {
 			async httpRequestWithAuthentication(credential, { method, url, body }) {
 				const result = replies[calls.length];
 				calls.push({ method, url, body });
+				if (result?.statusCode) return result;
 				return typeof result === 'number'
 					? { statusCode: result, body: { error: 'private upstream details' } }
 					: { statusCode: 200, body: result };
@@ -190,7 +191,7 @@ test('Send to Role posts one selector and returns the aggregate receipt, includi
 	}
 });
 
-test('role sends require one item, a fixed role and an approved plain notification', async () => {
+test('role sends require one item, a fixed role and a role-compatible approved template', async () => {
 	const params = { ...send, operation: 'sendToRole', recipientRole: 'role:editor' };
 	const batch = execution(params, [], [{}, {}]);
 	await assert.rejects(batch.run, /one input/);
@@ -339,7 +340,7 @@ test('forged choices and invalid forms never consume a pending question', async 
 		['choice', 'Sun'],
 		['form', { city: '  ' }],
 		['form', { city: 'ok', admin: true }],
-		['form', { city: 'x'.repeat(501) }],
+		['form', { city: 'x'.repeat(2001) }],
 		['approval', 'yes'],
 		['refresh', 'opened'],
 		['file', link],
@@ -553,5 +554,55 @@ test('generic agent sends cannot select file or refresh templates even by ID', a
 		const fixture = execution({ ...send, operation: 'send' }, [templates(type)], {}, 'dashportTool');
 		await assert.rejects(fixture.run, /approved template/);
 		assert.equal(fixture.calls.length, 1);
+	}
+});
+
+test('role questions keep current IDs, accept Unicode text and include only explicitly enabled conversation fields', async () => {
+	const team = { data: [{ id: templateId, answer_type: null, team_answer_type: 'text', variables: { name: { type: 'text', max_length: 2000 } } }] };
+	const messages = [{ role: 'user', content: '  Earlier  ', private: 'ignored' }, { role: 'assistant', content: 'Latest' }];
+	const params = { ...send, operation: 'sendToRole', recipientRole: 'role:owner', variables: { name: 'ğ'.repeat(2000) }, conversation: messages };
+	for (const type of ['dashport', 'dashportTool']) {
+		const current = execution(params, [team, sent], {}, type);
+		assert.equal((await current.run()).data.id, delivery);
+		assert.equal(Object.hasOwn(current.calls[1].body, 'conversation'), false);
+		const withMessages = execution({ ...params, includeConversation: true, conversation: JSON.stringify(messages) }, [team, sent], {}, type);
+		await withMessages.run();
+		assert.deepEqual(withMessages.calls[1].body.conversation, [
+			{ role: 'user', content: 'Earlier' }, { role: 'assistant', content: 'Latest' },
+		]);
+	}
+	assert.equal((await execution(params, [team]).picker()).length, 1);
+	assert.equal((await execution({ ...send, operation: 'openPage' }, [team]).picker()).length, 0);
+	for (const conversation of [[], 'bad', [{ role: 'system', content: 'x' }], [{ role: 'user', content: 'x'.repeat(2001) }]]) {
+		const invalid = execution({ ...params, includeConversation: true, conversation }, [team]);
+		await assert.rejects(invalid.run, /messages/);
+		assert.equal(invalid.calls.length, 1);
+	}
+	await assert.rejects(execution({ ...params, includeConversation: true }, [templates(null)]).run, /question/);
+	await assert.rejects(execution({ ...params, variables: { name: 'x'.repeat(2001) } }, [team]).run, /2000/);
+	await assert.rejects(execution({ ...send, operation: 'send' }, [team], {}, 'dashportTool').run, /approved/);
+});
+
+test('team reply lookup is an authenticated read by delivery UUID, with no resumption or extra sends', async () => {
+	const result = { data: { delivery_id: delivery, status: 'answered', answer: 'Ok' } };
+	const action = execution({ operation: 'teamReply', deliveryId: delivery }, [result]);
+	assert.deepEqual(await action.run(), result);
+	assert.deepEqual(action.calls, [{ method: 'GET', url: api + 'deliveries/' + delivery + '/reply', body: undefined }]);
+	const invalid = execution({ operation: 'teamReply', deliveryId: '../other' }, []);
+	await assert.rejects(invalid.run, /delivery ID/);
+	assert.equal(invalid.calls.length, 0);
+});
+
+test('a limited send reports only a bounded retry delay and never retries automatically', async () => {
+	for (const delay of [75, -5, 'private', 123456789]) {
+		const limited = { statusCode: 429, body: { retry_after: delay, message: 'private upstream' } };
+		const ctx = execution({ ...send, operation: 'sendToRole', recipientRole: 'role:owner' }, [templates(null), limited]);
+		await assert.rejects(ctx.run, (error) => {
+			assert.match(error.message, /429/);
+			assert.equal(error.message.includes('75 seconds'), delay === 75);
+			assert.doesNotMatch(error.message, /private|123456789|-5/);
+			return true;
+		});
+		assert.equal(ctx.calls.length, 2);
 	}
 });

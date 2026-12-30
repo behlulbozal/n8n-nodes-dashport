@@ -175,7 +175,7 @@ test('invalid and repeated replies stop downstream execution without leaking cre
 	for (const body of [
 		{ ...question, answer: 'maybe' },
 		{ ...question, answer_type: 'text', answer: ' ' },
-		{ ...question, answer_type: 'text', answer: 'a'.repeat(501) },
+		{ ...question, answer_type: 'text', answer: 'a'.repeat(2001) },
 		{ ...question, delivery_id: '../invalid' },
 	]) {
 		const ctx = execution({ operation: 'claim' }, [{ method: 'POST', identity, body }]);

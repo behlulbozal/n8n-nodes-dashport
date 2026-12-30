@@ -8,7 +8,7 @@ Bu paket kendi sunucunuzda çalışan n8n içindir. Web ve mobil panel, veriyi d
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.1.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.3.0.tgz
 ```
 
 `--omit=peer` ile eklenti n8n’in sağladığı `n8n-workflow` modülünü kullanır. Bu kurulumu n8n 2.50.22 ile denedik. Mevcut dizinde başka eklentiler varsa onların gerektirdiği eş bağımlılıkları koruyun. Bu seçenek dizinin tamamına uygulanır.
@@ -45,14 +45,35 @@ Docker kullanıyorsanız kalıcı n8n veri dizinini seçin. Aynı sürümü tüm
 ## Role göre bildirim gönderme
 
 1. Paketin 1.2.0 veya daha yeni sürümünü ve rol desteği olan Dashport sunucusunu kullanın. **Dashport** veya **Dashport Tool** düğümünde **Notification → Send to Role** seçin.
-2. İlgili panelin gönderici anahtarını ve yanıt beklemeyen onaylı bir bildirim şablonunu seçin. **Role Name or ID** alanında ekip rolünü veya özel arayüz rolünü seçin. Listeyi Dashport `GET /api/v1/push/roles` üzerinden getirir.
+2. İlgili panelin gönderici anahtarını ve onaylı düz bildirim veya ekip sorusu şablonunu seçin. **Role Name or ID** alanında ekip rolünü veya özel arayüz rolünü seçin. Listeyi Dashport `GET /api/v1/push/roles` üzerinden getirir.
 3. Her olay için tek girdi gönderin. İş akışı ekip sahibi için `role:owner`, örneğin muhasebe arayüz rolü için `ui_role:muhasebe` değerini saklar. Agent kullanırken işlem, rol ve şablon iş akışında sabit kalır. Bu alanlara ifade veya model çıktısı girmeyin.
 
-Dashport her gönderimde güncel rol üyeliğini ve uygun cihazları kontrol eder. Yeni telefonda Dashport hesabınıza girip bildirimlere izin verin. Listenizde bulunan yayımlanmış panellerden düz bildirimler otomatik gelir. Paneli açmak, CRM’e girmek veya ikinci kez izin vermek gerekmez. İstediğiniz paneli Bildirimler ekranından kapatabilirsiniz. n8n’de alıcı kimliği güncellemeniz veya **Get Users** çalıştırmanız gerekmez.
+Dashport her gönderimde güncel rol üyeliğini ve uygun cihazları kontrol eder. Yeni telefonda Dashport hesabınıza girip bildirimlere izin verin. Listenizde bulunan yayımlanmış panellerden düz bildirimler ve ekip soruları otomatik gelir. Paneli açmak, CRM’e girmek veya ikinci kez izin vermek gerekmez. İstediğiniz paneli Bildirimler ekranından kapatabilirsiniz. n8n’de alıcı kimliği güncellemeniz veya **Get Users** çalıştırmanız gerekmez.
 
-Bir defada en fazla 30 cihaza gönderim yapılabilir. Toplam sonucu `data.status` ve `data.sent` alanlarından okuyun. `no_recipients` dönerse rol üyeliğini, panelin hesaba eklenip eklenmediğini ve Bildirimler ekranında açık olduğunu kontrol edin. Soru, onay, dosya ve gösterge yenileme işlemleri için tekil alıcı seçin.
+Bir defada en fazla 30 cihaza gönderim yapılabilir. Toplam sonucu `data.status` ve `data.sent` alanlarından okuyun. `no_recipients` dönerse rol üyeliğini, panelin hesaba eklenip eklenmediğini ve Bildirimler ekranında açık olduğunu kontrol edin. Müşteri iş akışına bağlı soru, onay, dosya ve gösterge yenileme işlemleri için tekil alıcı seçin.
 
-## Yanıtlar ve tekrar gönderim
+## Ekip sorusu gönder ve yanıtı al
+
+**Bildirimler ve sorular** bölümünde **Yeni bildirim tipi** ile bir ekip sorusu oluştur. Metin, evet/hayır, onay, seçim veya form kullanabilirsin. API ile oluştururken `team_answer_type` alanını seç. Müşteri iş akışları için kullanılan `answer_type` alanını boş bırak. Normal bildirim açıldığında yalnızca hedef paneli açar.
+
+n8n 1.3.0 veya sonrasında **Notification → Send to Role** ile rolü ve onaylı ekip sorusunu seç. Bir metin değişkeni ve metin yanıtı en fazla 2.000 karakter alır. Şablonun kendi sınırı daha düşük olabilir. Tam soru metni en fazla 2.400, telefonun bildirim önizlemesi 500 karakterdir.
+
+Önceki mesajları göstermek için **Include Conversation** seçeneğini açıp **Conversation** alanına eskiden yeniye mesajları ekle. Bu alan API’de `conversation` olarak gönderilir. Örneğin
+
+```json
+[
+  {"role":"user","content":"Yarın montaj yapabilir misiniz?"},
+  {"role":"assistant","content":"Ekibe soruyorum."}
+]
+```
+
+Geçmiş isteğe bağlıdır. En fazla 20 mesaj, mesaj başına 2.000 karakter ve toplam 24.000 bayt JSON gönder. Yalnızca rolün tamamıyla paylaşılabilecek mesajları ekle. Geçmiş telefonun bildirim önizlemesinde görünmez. Alıcı, sorunun üzerindeki **Sohbet geçmişi** bölümünü açabilir.
+
+Bildirime dokununca soru açılır. **Daha sonra** ile kapatırsan soruyu ana ekranda veya panelde **Bekleyen sorular** altında bulursun. İlk yanıt soruyu ekip için kapatır. Panel sahibi ve yöneticileri yanıtı **Ekip yanıtları** altında görebilir.
+
+**Question → Get Team Reply** işlemine ilk gönderimin `data.id` değerini ve aynı gönderici anahtarını ver. `data.status` değeri `pending` ise daha sonra tekrar sorgula. Yalnızca `answered` durumunda `data.answer` alanını işle. Gönderimden itibaren 24 saat dolunca yanıt okunamaz. Süre dolduğunda `expired` veya temizlikten sonra 404 döner. Gönderim adımı yanıt beklemez ve önceki çalışmayı kendiliğinden sürdürmez.
+
+## Müşteri yanıtları ve tekrar gönderim
 
 - **Get Users** kişisel bilgiler yerine alıcı kimliklerini döndürür. Seçici ilk 500 kimliği gösterir. **Return All** tüm sayfaları okur. Gönderici anahtarı yalnızca verildiği panel ortamına erişir.
 - Yanıtı aynı çalışmada beklemek için **Send and Wait for Response** altında soru türünü seçin. Panel ve gönderim aynı n8n sunucusunda aynı gönderici anahtarını kullanmalı. n8n kendi imzalı HTTPS bekleme adresine ulaşabilmeli. Tek girdi kullanın ve **Execute Once** kapalı kalsın.

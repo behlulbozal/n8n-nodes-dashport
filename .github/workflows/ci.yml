@@ -23,5 +23,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: n8n-nodes-dashport
-          path: n8n-nodes-dashport-*.tgz
+          path: |
+            n8n-nodes-dashport-*.tgz
+            README.md
+            KURULUM.md
+            LICENSE
+            examples/*.json
           if-no-files-found: error

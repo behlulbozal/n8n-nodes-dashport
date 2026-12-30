@@ -13,6 +13,8 @@
       "form",
       "request",
       "message",
+      "dashboard",
+      "kpi",
       "account_token",
       "push_questions"
     ]
@@ -48,6 +50,15 @@
       "connection": "n8n",
       "method": "GET",
       "path": "/webhook/dashport-items",
+      "auth": "session",
+      "response": {
+        "data": "/data"
+      }
+    },
+    "summary": {
+      "connection": "n8n",
+      "method": "GET",
+      "path": "/webhook/dashport-summary",
       "auth": "session",
       "response": {
         "data": "/data"
@@ -174,6 +185,19 @@
       "actions": [
         "send"
       ]
+    },
+    "overview": {
+      "type": "dashboard",
+      "title": "Overview",
+      "widgets": [
+        {
+          "id": "open_tasks",
+          "type": "kpi",
+          "title": "Open tasks",
+          "operation": "summary",
+          "valuePointer": "/open_tasks"
+        }
+      ]
     }
   },
   "navigation": [
@@ -184,6 +208,10 @@
     {
       "label": "New task",
       "view": "create_item"
+    },
+    {
+      "label": "Overview",
+      "view": "overview"
     }
   ]
 }

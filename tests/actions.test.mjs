@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createRequire } from 'node:module';
 import { Dashport } from '../dist/nodes/Dashport/Dashport.node.js';
 
+const { NodeHelpers } = createRequire(import.meta.url)('n8n-workflow');
 const node = new Dashport();
 const origin = 'https://platform.example.test';
 const api = origin + '/api/v1/push/';
@@ -57,10 +59,13 @@ function execution(parameters, replies, item = {}, type = 'dashport') {
 		},
 	};
 	return {
+		ctx,
 		calls,
 		responses,
 		run: async () => (await node.execute.call(ctx))[0][0].json,
 		picker: () => node.methods.loadOptions.approvedTemplates.call(ctx),
+		users: () => node.methods.loadOptions.registeredRecipients.call(ctx),
+		variables: () => node.methods.loadOptions.templateVariables.call(ctx),
 	};
 }
 
@@ -246,5 +251,194 @@ test('AI tools cannot list users, broadcast, open files or claim replies', async
 		const ctx = execution({ operation }, [], {}, 'dashportTool');
 		await assert.rejects(ctx.run, /AI tool/);
 		assert.equal(ctx.calls.length, 0);
+	}
+});
+
+test('n8n resolves existing v1 inputs and v1.1 fields without silently dropping JSON', () => {
+	const d = node.description;
+	const load = (typeVersion, params) =>
+		NodeHelpers.getNodeParameters(
+			d.properties,
+			{ resource: 'notification', ...params },
+			true,
+			false,
+			{ typeVersion },
+			d,
+		);
+	const variables = '{"name":"Ada"}';
+	const legacy = load(1, {
+		operation: 'broadcast',
+		variables,
+		recipients: JSON.stringify(ids),
+		requestId: 'evt-1',
+	});
+	assert.equal(legacy.variables, variables);
+	assert.equal(legacy.requestId, 'evt-1');
+	assert.equal(legacy.recipients, JSON.stringify(ids));
+	assert.equal(legacy.variableFields, undefined);
+	const selected = load(1.1, { operation: 'broadcast', recipients: ids });
+	assert.deepEqual(selected.recipients, ids);
+	assert.deepEqual(selected.variableFields, {});
+	assert.equal(selected.variables, undefined);
+	const json = load(1.1, { operation: 'send', variableMode: 'json', variables });
+	assert.equal(json.variables, variables);
+	assert.equal(json.variableFields, undefined);
+	const file = load(1.1, { operation: 'file', fileSource: 'binary' });
+	assert.equal(file.binaryPropertyName, 'data');
+	assert.equal(file.fileUrl, undefined);
+	const approval = { resource: 'question', operation: 'approval' };
+	assert.equal(load(1.1, approval).waitMinutes, undefined);
+	const waiting = load(1.1, { ...approval, operation: 'sendAndWait', questionType: 'approval' });
+	assert.equal(waiting.waitMinutes, 60);
+	assert.equal(waiting.questionType, 'approval');
+});
+
+test('send a binary document through a short-lived n8n URL without copying it to the receipt', async () => {
+	const binary = { id: 'n8n-stored-file', fileName: 'report.pdf', mimeType: 'application/pdf' };
+	const params = {
+		...send,
+		operation: 'file',
+		fileSource: 'binary',
+		binaryPropertyName: 'document',
+		fileMinutes: 25,
+	};
+	const fixture = execution(params, [templates('file'), sent]);
+	fixture.ctx.helpers.assertBinaryData = (index, key) => {
+		assert.equal(index, 0);
+		assert.equal(key, 'document');
+		return binary;
+	};
+	fixture.ctx.helpers.createBinarySignedUrl = (value, lifetime) => {
+		assert.equal(value, binary);
+		assert.equal(lifetime, '25m');
+		return link;
+	};
+	const output = await fixture.run();
+	const payload = fixture.calls[1].body;
+	assert.equal(payload.wait_minutes, 25);
+	assert.equal(payload.file_url, link);
+	assert.equal(payload.wait_ref, undefined);
+	assert.ok(!JSON.stringify(payload).includes(binary.id));
+	assert.ok(!JSON.stringify(output).includes('signature'));
+});
+
+test('a missing binary store, signing failure, wrong origin or invalid lifetime stops before delivery', async () => {
+	for (const [fileMinutes, binary, sign, expected] of [
+		[0, {}, null, /lifetime/],
+		[1.5, {}, null, /lifetime/],
+		[1441, {}, null, /lifetime/],
+		[60, { data: 'sensitive' }, null, /persistent n8n binary storage/],
+		[
+			60,
+			{ id: 'file' },
+			() => {
+				throw new Error('private upstream details');
+			},
+			/could not sign/,
+		],
+		[60, { id: 'file' }, () => 'https://wrong.example.test/file?token=secret', /approved file origin/],
+		[60, { id: 'file' }, () => 'http://files.example.test/file', /HTTPS/],
+	]) {
+		const fixture = execution({ ...send, operation: 'file', fileSource: 'binary', fileMinutes }, [
+			templates('file'),
+		]);
+		fixture.ctx.helpers.assertBinaryData = () => binary;
+		fixture.ctx.helpers.createBinarySignedUrl = sign;
+		await assert.rejects(
+			fixture.run,
+			(e) => expected.test(e.message) && !/secret|private upstream/.test(e.message),
+		);
+		assert.equal(fixture.calls.length, 1);
+	}
+});
+
+test('Get Users and both pickers follow validated cursors and expose only opaque IDs', async () => {
+	const pages = ids.map((recipient_id, i) => ({
+		data: [{ recipient_id, internal: 'ignored' }],
+		next_cursor: i ? null : recipient_id,
+	}));
+	const users = execution({ operation: 'users', returnAll: true }, pages);
+	assert.deepEqual(await users.run(), {
+		data: ids.map((recipient_id) => ({ recipient_id })),
+		next_cursor: null,
+	});
+	assert.equal(users.calls[1].url, api + 'users?limit=100&cursor=' + ids[0]);
+	const picker = execution({}, pages);
+	const options = await picker.users();
+	assert.deepEqual(
+		options.map((o) => o.value),
+		ids,
+	);
+	assert.ok(!JSON.stringify(options).includes('ignored'));
+	for (const bad of [
+		pages[0],
+		{ data: [{ recipient_id: 'bad' }] },
+		{ ...pages[1], next_cursor: ids[1] + '&bad' },
+	]) {
+		const fixture = execution({ operation: 'users', returnAll: true }, [pages[0], bad]);
+		await assert.rejects(fixture.run, /recipient page/);
+		assert.equal(fixture.calls.length, 2);
+	}
+});
+
+test('field mapping loads only the selected template and refuses missing or duplicate keys before send', async () => {
+	const list = templates('approval');
+	Object.assign(list.data[0], {
+		variables: { order: { type: 'integer', max_length: 4 } },
+		target_view: 'inbox',
+	});
+	list.data.push({ id: delivery, variables: { ignored: { type: 'text' } } });
+	const approval = { ...send, operation: 'approval', variableMode: 'fields' };
+	const params = { ...approval, variableFields: { values: [{ name: 'order', value: 23 }] } };
+	const fixture = execution(params, [list, list, list, sent]);
+	assert.deepEqual(
+		(await fixture.variables()).map((o) => o.value),
+		['order'],
+	);
+	assert.match((await fixture.picker())[0].name, /inbox/);
+	await fixture.run();
+	assert.deepEqual(fixture.calls.at(-1).body.variables, { order: '23' });
+	for (const values of [
+		[],
+		[{ name: 'bad', value: '1' }],
+		[
+			{ name: 'order', value: '1' },
+			{ name: 'order', value: '2' },
+		],
+		[{ name: 'order', value: '12345' }],
+	]) {
+		const failed = execution({ ...params, variableFields: { values } }, [list]);
+		await assert.rejects(failed.run, /variable/);
+		assert.ok(failed.calls.every((c) => c.method === 'GET'));
+	}
+});
+
+test('automatic IDs isolate nodes, loop iterations and items and leave business IDs untouched', async () => {
+	async function perform(id, run, extra = {}, tool = false) {
+		const params = { ...send, operation: 'send', requestId: '', ...extra };
+		const fixture = execution(params, [templates(null), sent, sent], [{}, {}]);
+		const { ctx } = fixture;
+		ctx.getNode = () => ({ id, name: 'Send', type: 'dashport', parameters: params, typeVersion: 1.1 });
+		ctx.isToolExecution = () => tool;
+		ctx.getWorkflow = () => ({ id: 'workflow' });
+		ctx.getExecutionId = () => '100';
+		ctx.getWorkflowDataProxy = () => ({ $runIndex: run });
+		const [rows] = await node.execute.call(ctx);
+		assert.equal(fixture.calls.filter((c) => c.method === 'GET').length, 1);
+		return rows.map((row) => row.json.data.request_id);
+	}
+	const first = await perform('node-1', 0);
+	assert.match(first[0], /^[a-f0-9]{64}$/);
+	assert.deepEqual(first, await perform('node-1', 0));
+	assert.equal(new Set([...first, ...(await perform('node-2', 0)), ...(await perform('node-1', 1))]).size, 6);
+	assert.equal((await perform('node-1', 0, { deliveryOptions: { requestId: 'order_42' } }))[0], 'order_42');
+	assert.deepEqual(await perform('agent', 0, {}, true), await perform('agent', 1, {}, true));
+});
+
+test('generic agent sends cannot select file or refresh templates even by ID', async () => {
+	for (const type of ['file', 'refresh']) {
+		const fixture = execution({ ...send, operation: 'send' }, [templates(type)], {}, 'dashportTool');
+		await assert.rejects(fixture.run, /approved template/);
+		assert.equal(fixture.calls.length, 1);
 	}
 });

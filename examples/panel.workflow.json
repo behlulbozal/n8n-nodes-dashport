@@ -29,7 +29,7 @@
         "operation": "identity",
         "resource": "success"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         280,
         0
@@ -77,7 +77,7 @@
         "operation": "list",
         "resource": "success"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         560,
         210
@@ -110,7 +110,7 @@
         "operation": "ack",
         "resource": "success"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         280,
         420
@@ -143,7 +143,7 @@
         "operation": "confirm",
         "resource": "session"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         280,
         630
@@ -157,7 +157,7 @@
         "operation": "data",
         "resource": "success"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         560,
         630
@@ -190,7 +190,7 @@
         "operation": "questions",
         "resource": "session"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         280,
         840
@@ -204,7 +204,7 @@
         "operation": "data",
         "resource": "success"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         560,
         840
@@ -237,7 +237,7 @@
         "operation": "claim",
         "resource": "session"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         280,
         1050
@@ -251,10 +251,58 @@
         "operation": "ack",
         "resource": "success"
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         560,
         1050
+      ]
+    },
+    {
+      "id": "c283196f-e18a-433c-a081-0a1e4cc550d8",
+      "name": "Load task summary",
+      "type": "n8n-nodes-dashport.dashportTrigger",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dashport-summary",
+        "authentication": "bearer",
+        "options": {
+          "allowedOrigins": "https://dashport.org"
+        }
+      },
+      "typeVersion": 1,
+      "position": [
+        0,
+        1260
+      ],
+      "webhookId": "e5040ca9-9e34-4758-99ac-9165e5499f40"
+    },
+    {
+      "id": "158f1bae-362d-423c-a746-b4b78bdc60c5",
+      "name": "Example count — replace with your API",
+      "type": "n8n-nodes-base.set",
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"open_tasks\":1}",
+        "options": {}
+      },
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        1260
+      ]
+    },
+    {
+      "id": "e091ae31-b1b2-4ac0-b7f1-eb3fa8067d59",
+      "name": "Return the summary",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "record",
+        "resource": "success"
+      },
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        1260
       ]
     }
   ],
@@ -363,6 +411,28 @@
         [
           {
             "node": "Acknowledge reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load task summary": {
+      "main": [
+        [
+          {
+            "node": "Example count — replace with your API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example count — replace with your API": {
+      "main": [
+        [
+          {
+            "node": "Return the summary",
             "type": "main",
             "index": 0
           }

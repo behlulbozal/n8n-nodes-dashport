@@ -1,0 +1,60 @@
+{
+  "name": "Dashport — Open a reviewed page",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "447bfa91-ec79-485d-872c-7afdcc464ac2",
+      "name": "Open a reviewed page",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "openPage",
+        "templateId": "",
+        "subject": "",
+        "resource": "notification",
+        "recipientMode": "subject",
+        "recipientOptions": {
+          "tenant": ""
+        },
+        "variableMode": "fields",
+        "variableFields": {},
+        "deliveryOptions": {}
+      },
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "Open a reviewed page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

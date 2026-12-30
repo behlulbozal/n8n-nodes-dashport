@@ -1,28 +1,38 @@
 import { createHash } from 'node:crypto';
 import { UserError, type IExecuteFunctions, type IDataObject } from 'n8n-workflow';
-import { PanelError, recipient, request, uuid, variables } from './api';
+import { PanelError, recipient, request, uuid } from './api';
 import { reference } from './continuation';
 import { claim } from './replies';
 
-const recipientId = /^[a-f0-9]{64}$/;
-export const templateTypes: Record<string, (string | null)[]> = {
-	approval: ['approval'],
-	choice: ['choice'],
-	form: ['form'],
-	file: ['file'],
-	refresh: ['refresh'],
-	openPage: [null],
-	broadcast: [null],
-	sendAndWait: ['approval', 'choice', 'form', 'confirm', 'text'],
-};
+import { getUsers, recipientId } from './directory';
+import { filePayload } from './files';
+import { approved, inputVariables, listTemplates, templateTypes } from './templates';
 
-async function approved(ctx: IExecuteFunctions, templateId: string, operation: string) {
-	const { data } = await request(ctx, 'templates');
-	const template = Array.isArray(data) && data.find((row) => row.id === templateId);
-	if (!template || !templateTypes[operation]?.includes(template.answer_type)) {
-		throw new UserError('Choose an approved template matching this operation');
-	}
-	return template;
+export function isAgent(ctx: IExecuteFunctions) {
+	return ctx.getNode().type.endsWith('Tool') || ctx.isToolExecution?.() === true;
+}
+
+// Keep template metadata scoped to this node execution. Multi-item workflows
+// share one authenticated read. Dashport still enforces approval on each send.
+export function templateReader(ctx: IExecuteFunctions) {
+	let result: ReturnType<typeof listTemplates> | undefined;
+	return () => (result ??= listTemplates(ctx));
+}
+type Templates = ReturnType<typeof templateReader>;
+
+function eventId(ctx: IExecuteFunctions, index: number) {
+	const node = ctx.getNode();
+	const legacy = node.parameters?.requestId === '={{$execution.id + "_" + $itemIndex}}';
+	const options = ctx.getNodeParameter('deliveryOptions', index, {}) as IDataObject;
+	const custom = options?.requestId ?? (legacy ? '' : ctx.getNodeParameter('requestId', index, ''));
+	if (custom !== '' && custom != null) return String(custom);
+	const execution = ctx.getExecutionId();
+	if (!execution || !node.id) throw new UserError('Set a request ID for this execution');
+	// An agent asking the same tool twice must not duplicate a delivery.
+	const run = isAgent(ctx) ? 0 : ctx.getWorkflowDataProxy(index).$runIndex;
+	return createHash('sha256')
+		.update(JSON.stringify([ctx.getWorkflow().id, execution, node.id, run, index]))
+		.digest('hex');
 }
 
 async function deliver(ctx: IExecuteFunctions, payload: IDataObject): Promise<IDataObject> {
@@ -54,23 +64,24 @@ function group(input: unknown): string[] {
 	return ids;
 }
 
-async function send(ctx: IExecuteFunctions, index: number, operation: string) {
+async function send(ctx: IExecuteFunctions, index: number, operation: string, templates: Templates) {
 	const param = (key: string) => ctx.getNodeParameter(key, index);
 	const template = String(param('templateId'));
-	const id = String(param('requestId'));
+	const id = eventId(ctx, index);
 	if (!uuid.test(template) || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
 		throw new UserError(
 			'Use an approved template UUID and a stable request ID (1–64 letters, digits, underscores or hyphens)',
 		);
 	}
+	const values = inputVariables(ctx, index);
 	const payload: IDataObject = {
 		template_id: template,
 		request_id: id,
-		variables: variables(param('variables')),
+		variables: values,
 	};
 	if (operation === 'broadcast') {
 		const ids = group(param('recipients'));
-		await approved(ctx, template, operation);
+		approved(await templates(), template, operation, values);
 		const receipts: IDataObject[] = [];
 		for (const recipient_id of ids) {
 			const request_id = createHash('sha256')
@@ -109,25 +120,11 @@ async function send(ctx: IExecuteFunctions, index: number, operation: string) {
 			(ctx.getNodeParameter('recipientOptions', index, {}) as IDataObject)?.tenant,
 		);
 	}
-	if (operation !== 'send') {
-		const target = await approved(ctx, template, operation);
-		if (operation === 'file') {
-			const link = String(param('fileUrl'));
-			const parts = /^https:\/\/([a-zA-Z0-9.-]+)(?::[1-9][0-9]{0,4})?(?:[/?][^\s#\\]*)?$/.exec(link);
-			if (!parts || !URL.canParse(link) || Buffer.byteLength(link) > 2048) {
-				throw new UserError('Use an HTTPS link without spaces or fragments');
-			}
-			const url = new URL(link);
-			if (
-				url.hostname !== parts[1].toLowerCase() ||
-				url.origin !== target.answer_config?.origin ||
-				url.username ||
-				url.password
-			) {
-				throw new UserError('Use the approved file origin without credentials');
-			}
-			payload.file_url = link;
-		}
+	// Keep the original generic send compatible with v1.0 platform installs.
+	if (operation !== 'send' || isAgent(ctx) || ctx.getNode().typeVersion >= 1.1) {
+		const type = operation === 'sendAndWait' ? ctx.getNodeParameter('questionType', index, 'any') : undefined;
+		const target = approved(await templates(), template, operation, values, type);
+		if (operation === 'file') Object.assign(payload, filePayload(ctx, index, target.answer_config?.origin));
 	}
 	if (operation !== 'sendAndWait') return { data: await deliver(ctx, payload) };
 	const minutes = Number(param('waitMinutes'));
@@ -146,19 +143,16 @@ async function send(ctx: IExecuteFunctions, index: number, operation: string) {
 	return timeout;
 }
 
-export async function run(ctx: IExecuteFunctions, index: number, item: IDataObject): Promise<IDataObject> {
+export async function run(
+	ctx: IExecuteFunctions,
+	index: number,
+	item: IDataObject,
+	templates: Templates,
+): Promise<IDataObject> {
 	const operation = String(ctx.getNodeParameter('operation', index));
 	if (operation === 'templates' || operation === 'panels') return await request(ctx, operation);
-	if (operation === 'users') {
-		const cursor = String((ctx.getNodeParameter('pageOptions', index, {}) as IDataObject)?.cursor || '');
-		const limit = Number(ctx.getNodeParameter('limit', index, 100));
-		if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor && !recipientId.test(cursor))) {
-			throw new UserError('Use a limit of 1–100 and a cursor returned by Get Users');
-		}
-		return await request(ctx, 'users?limit=' + limit + (cursor ? '&cursor=' + cursor : ''));
-	}
-	if (operation === 'send' || Object.hasOwn(templateTypes, operation))
-		return await send(ctx, index, operation);
+	if (operation === 'users') return await getUsers(ctx, index);
+	if (Object.hasOwn(templateTypes, operation)) return await send(ctx, index, operation, templates);
 	const identity = item.identity as IDataObject | undefined;
 	const user = recipient(identity?.subject, identity?.tenant);
 	const body = item.body as IDataObject | undefined;

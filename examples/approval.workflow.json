@@ -1,0 +1,242 @@
+{
+  "name": "Dashport — Route an approval decision",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "447bfa91-ec79-485d-872c-7afdcc464ac2",
+      "name": "Request approval",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "sendAndWait",
+        "templateId": "",
+        "subject": "",
+        "resource": "question",
+        "recipientMode": "subject",
+        "recipientOptions": {
+          "tenant": ""
+        },
+        "variableMode": "fields",
+        "variableFields": {},
+        "deliveryOptions": {},
+        "waitMinutes": 60,
+        "questionType": "approval"
+      },
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "73b0e4e1-e1a6-4c4f-a50c-72ce21f46883",
+      "name": "Which decision?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6af4d66d-9558-48f6-a15e-98732fa70564",
+                    "leftValue": "={{ $json.data.status === 'answered' && $json.data.answer_type === 'approval' ? $json.data.answer : '' }}",
+                    "rightValue": "approve",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8689952d-4481-49e8-acee-61710aed6a6a",
+                    "leftValue": "={{ $json.data.status === 'answered' && $json.data.answer_type === 'approval' ? $json.data.answer : '' }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reject"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "89469004-bfcd-4073-b80f-14ac3083ea29",
+                    "leftValue": "={{ $json.data.status === 'answered' && $json.data.answer_type === 'approval' ? $json.data.answer : '' }}",
+                    "rightValue": "clarify",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Clarify"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No decision"
+        }
+      }
+    },
+    {
+      "id": "39463f12-aa1e-4542-895c-1a0edabc16b9",
+      "name": "Approve",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        830,
+        -230
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f4e76fe3-a06e-4fae-aea2-412d4aebc6cd",
+      "name": "Reject",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        830,
+        -75
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cadbc56c-4bdf-4753-8808-6a562a2c5f94",
+      "name": "Clarify",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        830,
+        80
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ef2b9fde-6728-4f21-9ebc-76e30fb67362",
+      "name": "Timeout or no decision",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        830,
+        235
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "Request approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request approval": {
+      "main": [
+        [
+          {
+            "node": "Which decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which decision?": {
+      "main": [
+        [
+          {
+            "node": "Approve",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Clarify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Timeout or no decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

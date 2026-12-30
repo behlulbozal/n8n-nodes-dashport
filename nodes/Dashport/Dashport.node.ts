@@ -1,15 +1,15 @@
 import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { PanelError, request } from './api';
+import { PanelError } from './api';
 import { respond, responses } from './respond';
-import { run, templateTypes } from './actions';
+import { isAgent, run, templateReader } from './actions';
+import { approvedTemplates, templateVariables } from './templates';
+import { registeredRecipients } from './directory';
 import { resumeWebhook } from './continuation';
 import type {
 	IWebhookFunctions,
 	IWebhookResponseData,
-	IDataObject,
 	IExecuteFunctions,
-	ILoadOptionsFunctions,
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
@@ -18,6 +18,16 @@ import type {
 const direct = ['send', 'sendAndWait', 'approval', 'form', 'choice', 'file', 'refresh', 'openPage'];
 const sendOnly = { show: { operation: [...direct, 'broadcast'] } };
 const userOnly = { show: { operation: ['users'] } };
+const singlePage = { show: { operation: ['users'], returnAll: [false] } };
+const binaryOnly = { show: { operation: ['file'], fileSource: ['binary'] } };
+const rawVariables = {
+	displayName: 'Variables',
+	name: 'variables',
+	type: 'json' as const,
+	required: true,
+	default: '{}',
+	description: 'Exact approved variable names with string values',
+};
 const toolOperations = ['send', 'approval', 'choice', 'form', 'openPage', 'templates', 'panels'];
 
 export class Dashport implements INodeType {
@@ -26,7 +36,8 @@ export class Dashport implements INodeType {
 		name: 'dashport',
 		icon: { light: 'file:dashport.svg', dark: 'file:dashport.dark.svg' },
 		group: ['transform'],
-		version: 1,
+		version: [1, 1.1],
+		defaultVersion: 1.1,
 		defaults: { name: 'Dashport' },
 		subtitle: '={{$parameter.operation}}',
 		description: 'Send notifications and process verified device registrations and question replies',
@@ -71,10 +82,14 @@ export class Dashport implements INodeType {
 				default: 'send',
 				displayOptions: { show: { resource: ['notification'] } },
 				options: [
-					{ name: 'Broadcast', value: 'broadcast', action: 'Notify selected users' },
+					{
+						name: 'Broadcast',
+						value: 'broadcast',
+						action: 'Broadcast a notification to selected users',
+					},
 					{ name: 'Open Page', value: 'openPage', action: 'Send a notification that opens a reviewed page' },
 					{ name: 'Refresh Widget', value: 'refresh', action: 'Request a widget refresh' },
-					{ name: 'Send File', value: 'file', action: 'Send a file link on an approved origin' },
+					{ name: 'Send File', value: 'file', action: 'Send a file from n8n or an approved HTTPS link' },
 					{ name: 'Send Notification or Question', value: 'send', action: 'Send a notification or question' },
 				],
 			},
@@ -108,7 +123,7 @@ export class Dashport implements INodeType {
 				default: 'templates',
 				displayOptions: { show: { resource: ['panel'] } },
 				options: [
-					{ name: 'Get Published Targets', value: 'panels', action: 'Get published panels and targets' },
+					{ name: 'Get Panels and Widgets', value: 'panels', action: 'Get panels and refresh targets' },
 					{ name: 'Get Users', value: 'users', action: 'Get eligible recipient ids' },
 					{ name: 'List Approved Templates', value: 'templates', action: 'List approved templates' },
 				],
@@ -159,12 +174,33 @@ export class Dashport implements INodeType {
 				],
 			},
 			{
+				displayName: 'Question Type',
+				name: 'questionType',
+				type: 'options',
+				default: 'any',
+				required: true,
+				noDataExpression: true,
+				displayOptions: { show: { operation: ['sendAndWait'] } },
+				options: [
+					{ name: 'Any Question', value: 'any' },
+					{ name: 'Approval', value: 'approval' },
+					{ name: 'Form Input', value: 'form' },
+					{ name: 'Multiple Choice', value: 'choice' },
+					{ name: 'Text', value: 'text' },
+					{ name: 'Yes or No', value: 'confirm' },
+				],
+				description: 'Filter approved templates and require this response type before sending',
+			},
+			{
 				displayName: 'Approved Template Name or ID',
 				name: 'templateId',
 				type: 'options',
 				default: '',
 				required: true,
-				typeOptions: { loadOptionsMethod: 'approvedTemplates', loadOptionsDependsOn: ['operation'] },
+				typeOptions: {
+					loadOptionsMethod: 'approvedTemplates',
+					loadOptionsDependsOn: ['operation', 'questionType'],
+				},
 				displayOptions: sendOnly,
 				description:
 					'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
@@ -183,12 +219,23 @@ export class Dashport implements INodeType {
 				],
 			},
 			{
+				displayName: 'Recipient Name or ID',
+				name: 'recipientId',
+				type: 'options',
+				default: '',
+				required: true,
+				typeOptions: { loadOptionsMethod: 'registeredRecipients' },
+				displayOptions: { show: { operation: direct, recipientMode: ['id'], '@version': [1.1] } },
+				description:
+					'Shows up to 500 eligible IDs from Get Users. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+			},
+			{
 				displayName: 'Recipient ID',
 				name: 'recipientId',
 				type: 'string',
 				default: '',
 				required: true,
-				displayOptions: { show: { operation: direct, recipientMode: ['id'] } },
+				displayOptions: { show: { operation: direct, recipientMode: ['id'], '@version': [1] } },
 			},
 			{
 				displayName: 'Subject',
@@ -208,13 +255,64 @@ export class Dashport implements INodeType {
 				options: [{ displayName: 'Tenant', name: 'tenant', type: 'string', default: '' }],
 			},
 			{
+				displayName: 'File Source',
+				name: 'fileSource',
+				required: true,
+				type: 'options',
+				noDataExpression: true,
+				default: 'url',
+				displayOptions: { show: { operation: ['file'] } },
+				options: [
+					{ name: 'HTTPS URL', value: 'url' },
+					{ name: 'Input Binary File', value: 'binary' },
+				],
+			},
+			{
 				displayName: 'File URL',
 				name: 'fileUrl',
 				type: 'string',
 				default: '',
 				required: true,
-				displayOptions: { show: { operation: ['file'] } },
+				displayOptions: { show: { operation: ['file'], fileSource: ['url'] } },
 				description: 'HTTPS file link on the approved origin. Use a short-lived URL.',
+			},
+			{
+				displayName: 'Input Binary Field',
+				name: 'binaryPropertyName',
+				type: 'string',
+				default: 'data',
+				required: true,
+				displayOptions: binaryOnly,
+				description: 'The name of the input field containing the file to share',
+			},
+			{
+				displayName: 'File Lifetime (Minutes)',
+				name: 'fileMinutes',
+				type: 'number',
+				default: 60,
+				required: true,
+				typeOptions: { minValue: 1, maxValue: 1440 },
+				displayOptions: binaryOnly,
+				description: 'How long the signed download and pending file remain available',
+			},
+			{
+				displayName:
+					'Approve the public n8n HTTPS origin in the file template. Keep binary data for the full lifetime. Anyone with the signed link can download the file until it expires.',
+				name: 'fileNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: binaryOnly,
+			},
+			{
+				displayName: 'Recipient Names or IDs',
+				name: 'recipients',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'registeredRecipients' },
+				default: [],
+				required: true,
+				displayOptions: { show: { operation: ['broadcast'], '@version': [1.1] } },
+				description:
+					'Select 1–30 distinct recipients. Shows up to 500 eligible IDs from Get Users. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
 			},
 			{
 				displayName: 'Recipient IDs',
@@ -222,7 +320,7 @@ export class Dashport implements INodeType {
 				type: 'json',
 				default: '[]',
 				required: true,
-				displayOptions: { show: { operation: ['broadcast'] } },
+				displayOptions: { show: { operation: ['broadcast'], '@version': [1] } },
 				description:
 					'JSON array of 1–30 unique recipient IDs from Get Users. Only plain notifications can be broadcast.',
 			},
@@ -236,6 +334,14 @@ export class Dashport implements INodeType {
 				displayOptions: { show: { operation: ['sendAndWait'] } },
 			},
 			{
+				displayName: 'Return All',
+				name: 'returnAll',
+				type: 'boolean',
+				default: false,
+				displayOptions: userOnly,
+				description: 'Whether to return all results or only up to a given limit',
+			},
+			{
 				displayName: 'Limit',
 				name: 'limit',
 				type: 'number',
@@ -243,7 +349,7 @@ export class Dashport implements INodeType {
 				default: 50,
 				required: true,
 				typeOptions: { minValue: 1, maxValue: 100 },
-				displayOptions: userOnly,
+				displayOptions: singlePage,
 			},
 			{
 				displayName: 'Additional Options',
@@ -251,7 +357,7 @@ export class Dashport implements INodeType {
 				type: 'collection',
 				default: {},
 				placeholder: 'Add Option',
-				displayOptions: userOnly,
+				displayOptions: singlePage,
 				options: [
 					{
 						displayName: 'Cursor',
@@ -268,17 +374,76 @@ export class Dashport implements INodeType {
 				type: 'string',
 				default: '={{$execution.id + "_" + $itemIndex}}',
 				required: true,
-				displayOptions: sendOnly,
+				displayOptions: { show: { ...sendOnly.show, '@version': [1] } },
 				description: 'Use a stable business event ID to deduplicate across executions and correlate replies',
 			},
 			{
-				displayName: 'Variables',
-				name: 'variables',
-				type: 'json',
+				displayName: 'Delivery Options',
+				name: 'deliveryOptions',
+				type: 'collection',
+				default: {},
+				placeholder: 'Add Option',
+				displayOptions: { show: { ...sendOnly.show, '@version': [1.1] } },
+				options: [
+					{
+						displayName: 'Request ID',
+						name: 'requestId',
+						type: 'string',
+						default: '',
+						placeholder: 'Automatic',
+						description:
+							'Leave empty for an ID per execution, node, run and item. Use a stable business event ID to deduplicate across executions.',
+					},
+				],
+			},
+			{
+				displayName: 'Set Variables',
+				name: 'variableMode',
 				required: true,
-				default: '{}',
-				displayOptions: sendOnly,
-				description: 'Exact approved variable names with string values',
+				type: 'options',
+				noDataExpression: true,
+				default: 'fields',
+				displayOptions: { show: { ...sendOnly.show, '@version': [1.1] } },
+				options: [
+					{ name: 'Using Fields Below', value: 'fields' },
+					{ name: 'Using JSON', value: 'json' },
+				],
+			},
+			{
+				displayName: 'Variables',
+				name: 'variableFields',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true },
+				placeholder: 'Add Variable',
+				default: {},
+				displayOptions: { show: { ...sendOnly.show, '@version': [1.1], variableMode: ['fields'] } },
+				options: [
+					{
+						name: 'values',
+						displayName: 'Variable',
+						values: [
+							{
+								displayName: 'Variable Name or ID',
+								name: 'name',
+								type: 'options',
+								default: '',
+								required: true,
+								typeOptions: { loadOptionsMethod: 'templateVariables', loadOptionsDependsOn: ['templateId'] },
+								description:
+									'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+							},
+							{ displayName: 'Value', name: 'value', type: 'string', default: '', required: true },
+						],
+					},
+				],
+			},
+			{
+				...rawVariables,
+				displayOptions: { show: { ...sendOnly.show, '@version': [1] } },
+			},
+			{
+				...rawVariables,
+				displayOptions: { show: { ...sendOnly.show, '@version': [1.1], variableMode: ['json'] } },
 			},
 			{
 				displayName:
@@ -292,26 +457,15 @@ export class Dashport implements INodeType {
 	};
 
 	methods = {
-		loadOptions: {
-			async approvedTemplates(this: ILoadOptionsFunctions) {
-				const { data } = await request(this, 'templates');
-				if (!Array.isArray(data)) throw new NodeOperationError(this.getNode(), 'Invalid template list');
-				const types = templateTypes[String(this.getCurrentNodeParameter('operation'))];
-				return (data as IDataObject[])
-					.filter((row) => !types || types.includes(row.answer_type as string | null))
-					.map((template) => ({
-						name: `${template.title} · ${template.name} v${template.revision} (${template.answer_type ?? 'notification'})`,
-						value: String(template.id),
-						description: String(template.body),
-					}));
-			},
-		},
+		loadOptions: { approvedTemplates, registeredRecipients, templateVariables },
 	};
 
 	constructor() {
 		// The AI picker must not offer webhook replies, bulk sends, file links,
 		// registration or a suspension of the agent's own execution.
 		const properties = this.description.properties.flatMap((property) => {
+			const operations = property.displayOptions?.show?.operation;
+			if (operations && !operations.some((value) => toolOperations.includes(String(value)))) return [];
 			if (!property.options || !['resource', 'operation'].includes(property.name)) return [property];
 			const permitted = property.name === 'resource' ? ['notification', 'panel', 'question'] : toolOperations;
 			const options = property.options.filter(
@@ -346,26 +500,32 @@ export class Dashport implements INodeType {
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const op = String(this.getNodeParameter('operation', 0));
-		if (this.getNode().type.endsWith('Tool') && !toolOperations.includes(op)) {
+		// n8n selects signed waiting webhooks by the literal operation name.
+		const wait = op === 'sendAndWait';
+		if (isAgent(this) && (wait || !toolOperations.includes(op))) {
 			throw new NodeOperationError(
 				this.getNode(),
 				'Use a single-recipient question, notification, page or template/panel lookup as an AI tool',
 			);
 		}
 		if (responses.includes(op)) return await respond(this);
-		if (op === 'sendAndWait' && this.getNode().executeOnce) {
+		if (wait && this.getNode().executeOnce) {
 			throw new NodeOperationError(
 				this.getNode(),
 				'Turn off Execute Once so n8n can persist the timeout result',
 			);
 		}
-		if (['sendAndWait', 'broadcast'].includes(op) && this.getInputData().length !== 1) {
+		if ((wait || op === 'broadcast') && this.getInputData().length !== 1) {
 			throw new NodeOperationError(this.getNode(), 'Use one input per broadcast or waiting execution');
 		}
+		const templates = templateReader(this);
 		const results: INodeExecutionData[] = [];
 		for (const [index, item] of this.getInputData().entries()) {
 			try {
-				results.push({ json: await run(this, index, item.json), pairedItem: { item: index } });
+				results.push({
+					json: await run(this, index, item.json, templates),
+					pairedItem: { item: index },
+				});
 			} catch (error) {
 				const message = error instanceof Error ? error.message : 'Dashport operation failed';
 				if (!this.continueOnFail()) {

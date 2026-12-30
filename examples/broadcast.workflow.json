@@ -1,0 +1,140 @@
+{
+  "name": "Dashport — Notify selected recipients",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "447bfa91-ec79-485d-872c-7afdcc464ac2",
+      "name": "Broadcast a notification",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "operation": "broadcast",
+        "templateId": "",
+        "resource": "notification",
+        "variableMode": "fields",
+        "variableFields": {},
+        "deliveryOptions": {},
+        "recipients": []
+      },
+      "typeVersion": 1.1,
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "df5d113f-fa25-488c-a091-9237d8e518c9",
+      "name": "All recipients reached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        550,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b56c3093-6dc0-4eea-8aff-104363ef7bf8",
+              "leftValue": "={{ $json.data.receipts.every(r => r.status === 'sent' && r.sent > 0) ? 'all' : 'check' }}",
+              "rightValue": "all",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "98b94b68-9380-4105-84d3-5c5e07583866",
+      "name": "Sent to all recipients",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        820,
+        -90
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a951518c-2dd2-4d55-80ed-2ec057b799e1",
+      "name": "Review individual receipts",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        820,
+        90
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "Broadcast a notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Broadcast a notification": {
+      "main": [
+        [
+          {
+            "node": "All recipients reached?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All recipients reached?": {
+      "main": [
+        [
+          {
+            "node": "Sent to all recipients",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review individual receipts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

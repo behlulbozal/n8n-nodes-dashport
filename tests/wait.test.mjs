@@ -39,7 +39,7 @@ function context(params = {}, row = {}) {
 			httpRequestWithAuthentication: async (credential, request) => {
 				calls.push(request);
 				const data = request.url.endsWith('templates')
-					? [{ id: templateId, answer_type: 'approval' }]
+					? [{ id: templateId, answer_type: ctx.templateType ?? 'approval' }]
 					: request.url.endsWith('send')
 						? { status: 'sent', sent: 1, id: delivery, ...ctx.receipt }
 						: {
@@ -181,4 +181,55 @@ test('AI tool picker exposes only the supported single-recipient and lookup oper
 	agent.getNode = () => ({ type: 'n8n-nodes-dashport.dashportTool', name: 'Request approval' });
 	assert.equal((await execute(agent)).status, 'sent');
 	assert.equal(agent.until, undefined);
+});
+
+test('approval, choice and form use signed sendAndWait or send asynchronously without suspending an agent', async () => {
+	for (const operation of ['approval', 'choice', 'form']) {
+		const start = context({ questionType: operation });
+		start.templateType = operation;
+		assert.equal((await execute(start)).status, 'timed_out');
+		assert.ok(start.until);
+		assert.ok(start.calls[1].body.wait_ref);
+		assert.equal(start.calls[1].body.wait_minutes, 15);
+		const detached = context({ operation });
+		detached.templateType = operation;
+		assert.equal((await execute(detached)).status, 'sent');
+		assert.equal(detached.calls[1].body.wait_ref, undefined);
+		assert.equal(detached.until, undefined);
+		const tool = context({ questionType: operation });
+		tool.isToolExecution = () => true;
+		await assert.rejects(execute(tool), /AI tool/);
+		assert.equal(tool.calls.length, 0);
+	}
+});
+
+test('typed approvals resume only if the original node opted into waiting', async () => {
+	const start = context({ questionType: 'approval' });
+	await execute(start);
+	const reply = responder(start.calls[1].body.wait_ref);
+	reply.helpers.httpRequest = async ({ body }) => {
+		start.getBodyData = () => body;
+		const result = await action.webhook.call(start);
+		assert.equal(result.workflowData[0][0].json.data.answer, 'approve');
+		return { statusCode: 200, body: result.webhookResponse };
+	};
+	assert.equal((await execute(reply)).wait_status, 'resumed');
+	const detached = context({ operation: 'approval' });
+	detached.getBodyData = start.getBodyData;
+	detached.getResponseObject = () => ({
+		status(code) {
+			assert.equal(code, 403);
+			return { json() {} };
+		},
+	});
+	assert.deepEqual(await action.webhook.call(detached), { noWebhookResponse: true });
+});
+
+test('a typed wait cannot silently switch to another template type', async () => {
+	for (const questionType of ['choice', 'form', 'text', 'confirm', 'file', 'unknown']) {
+		const ctx = context({ questionType });
+		await assert.rejects(execute(ctx), /approved template|question type/);
+		assert.equal(ctx.calls.length, 1);
+		assert.equal(ctx.until, undefined);
+	}
 });

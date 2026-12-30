@@ -21,15 +21,16 @@
         "operation": "send",
         "templateId": "",
         "subject": "",
-        "requestId": "={{$execution.id + \"_\" + $itemIndex}}",
-        "variables": "{}",
         "resource": "notification",
         "recipientMode": "subject",
         "recipientOptions": {
           "tenant": ""
-        }
+        },
+        "variableMode": "fields",
+        "variableFields": {},
+        "deliveryOptions": {}
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         280,
         0

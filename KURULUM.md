@@ -1,0 +1,55 @@
+# Dashport ve n8n
+
+Bu paket kendi sunucunuzda çalışan n8n içindir. Web ve mobil panel, veriyi doğrudan n8n’in HTTPS adresinden alır. Entegrasyon için veritabanı parolası gerekmez.
+
+## Kurulum
+
+[Başarılı paket kontrolünün](https://github.com/behlulbozal/n8n-nodes-dashport/actions/workflows/ci.yml) çıktısını indirip açın. n8n servis hesabıyla, `.tgz` dosyasının olduğu dizinde çalıştırın.
+
+```sh
+mkdir -p ~/.n8n/nodes
+npm install --prefix ~/.n8n/nodes --ignore-scripts ./n8n-nodes-dashport-1.1.0.tgz
+```
+
+Docker kullanıyorsanız kalıcı n8n veri dizinini seçin. Aynı sürümü tüm worker ve webhook süreçlerine kurun. n8n’i yeniden başlatın. Mevcut 1.0 akışları JSON alanlarını korur. Yeni seçim alanları için Dashport node’unun 1.1 sürümünü kullanın.
+
+## İlk panel ve bildirim
+
+1. [Panel iş akışını](examples/panel.workflow.json) içe aktarın. **Dashport Panel Access API** kimlik bilgisinde kullanıcıya özel rastgele token, müşteri kimliği ve varsa kiracı kimliğini girin. Tüm **Dashport Trigger** adımlarında aynı kimlik bilgisini seçin. İzin verilen web adresini kendi konsolunuzun HTTPS adresiyle eşleştirin.
+2. [Örnek paneldeki](examples/n8n.panel.json) `https://n8n.example.test` adresini kendi n8n adresinizle değiştirin. Dashport’ta paneli yayınlayın. **Erişimi yönet → Backend tokenları** bölümünden her kullanıcıya kendi token’ını atayın.
+3. Dashport’ta **Bildirimler** bölümünden bu ortama ait gönderici anahtarını alın. n8n’de **Dashport Sender API** kimlik bilgisine kaydedin. Panel akışındaki üç **Panel Session** adımına bu kimlik bilgisini bağlayıp akışı yayınlayın. Panelde görev tablosunu ve özet sayfasını kontrol edin. Anahtarı panel JSON’una veya bağlantılara eklemeyin.
+4. Telefonda paneli açıp bildirimlere izin verin. Etkileşimli bildirimlerin çalışması için Dashport sunucusunda ve mobil uygulamada bildirimler etkin olmalı. Bildirim şablonunu hazırlayıp incelemeye gönderin. Şablonun onaylanan sürümünü, hedef sayfayı ve alıcıyı n8n’de seçin.
+5. İlk deneme için [onay akışını](examples/approval.workflow.json) açın. **Question → Send and Wait for Response → Approval** seçilidir. Gönderici, onay şablonu ve alıcıyı ayarlayın. Varsa şablon değişkenlerini **Add Variable** ile eşleyin. Akışı çalıştırın ve telefonda bildirime dokunun. Web ve mobilde **Bekleyen sorular** bölümünden de yanıt verebilirsiniz.
+
+## Hangi örneği açmalıyım?
+
+| İhtiyaç | İçe aktarılacak akış |
+| --- | --- |
+| Panelin HTTPS uçlarını, cihaz kaydını ve yanıtları bağlamak | [Panel](examples/panel.workflow.json) |
+| Bağlı paneli, sayfaları, göstergeleri, onaylı şablonları ve etkin alıcıları görmek | [Dizin](examples/directory.workflow.json) |
+| Tek kişiye bildirim veya soru göndermek | [Gönderim](examples/send.workflow.json) |
+| Evet/hayır veya metin yanıtı beklemek | [Yanıt bekleme](examples/wait.workflow.json) |
+| Onayla, reddet, açıklama iste ve karar yok dallarını ayırmak | [Onay](examples/approval.workflow.json) |
+| Onaylı 2–10 seçenekten birini seçtirmek | [Tek seçim](examples/choice.workflow.json) |
+| En fazla 8 metin alanından oluşan bir form toplamak | [Form](examples/form.workflow.json) |
+| Bildirime dokununca belirli bir sayfayı açmak | [Sayfa](examples/open-page.workflow.json) |
+| Kullanıcı onayıyla tek bir göstergeyi yenilemek | [Yenileme](examples/refresh.workflow.json) |
+| Önceki adımdan gelen belgeyi veya bir HTTPS bağlantısını paylaşmak | [Dosya](examples/file.workflow.json) |
+| Listeden seçilen 1–30 kişiye normal bildirim göndermek | [Toplu gönderim](examples/broadcast.workflow.json) |
+| Kendi sohbet modelinizi bağlayıp tek kişiye onay isteği göndermek | [AI Agent](examples/agent.workflow.json) |
+
+Örnekler kapalı gelir. Görev tablosu ve `overview` sayfasındaki `open_tasks` göstergesi örnek veri döndürür. Kendi HTTPS işlemlerinizi bağlayın. Örnek form, kaydı saklamadan alındı yanıtı verir.
+
+## Yanıtlar ve tekrar gönderim
+
+- **Get Users** kişisel bilgiler yerine alıcı kimliklerini döndürür. Seçici ilk 500 kimliği gösterir. **Return All** tüm sayfaları okur. Gönderici anahtarı yalnızca verildiği panel ortamına erişir.
+- Yanıtı aynı çalışmada beklemek için **Send and Wait for Response** altında soru türünü seçin. Panel ve gönderim aynı n8n sunucusunda aynı gönderici anahtarını kullanmalı. n8n kendi imzalı HTTPS bekleme adresine ulaşabilmeli. Tek girdi kullanın ve **Execute Once** kapalı kalsın.
+- Yalnızca `$json.data.status === 'answered'` olduğunda `$json.data.answer` değerini işleyin. Onay yanıtları `approve`, `reject` ve `clarify` olabilir. `timed_out` ve `no_recipients` için ayrı işlem tanımlayın.
+- Beklemeden göndermek için **Send Approval Request**, **Send Multiple Choice** veya **Request Form Input** seçin. Yanıtı panel akışında **Acknowledge reply** sonrasında işleyin. `wait_status` değeri `resumed` ise asıl akış zaten çalışır. `resume_failed` durumunda yanıtı bu dalda güvenli biçimde ele alın.
+- Her gönderim kendi `request_id` değerini üretir. Tekrar denemeler arasında aynı olay için **Delivery Options → Request ID** alanına sabit bir olay kimliği girin. Değişen içerikle aynı kimliği kullanmak çakışmaya yol açar. Toplu gönderimde `data.receipts` alanını kontrol edin.
+
+## Dosya paylaşımı
+
+**Input Binary File** için dosya şablonunun onaylı adresi, n8n’in dışarıya açık HTTPS kök adresi olmalı. Örnekteki metin dosyasını üreten adımları kendi PDF veya belge kaynağınızla değiştirebilirsiniz. Dosya alanı varsayılan olarak `data`, bağlantının ömrü 60 dakikadır. Süreyi 1–1440 dakika arasında ayarlayabilirsiniz.
+
+Dosya n8n’de kalır. Kalıcı dosya depolamasını etkinleştirin ve dosyayı bağlantı süresince saklayın. İmzalı bağlantıyı bilen herkes süre dolana kadar indirebilir. Bağlantıyı günlüklere yazmayın. **HTTPS URL** seçeneği, onaylı dosya sunucunuzdaki hazır bağlantılar içindir. `opened` dosyayı açma isteğinin iletildiğini gösterir.

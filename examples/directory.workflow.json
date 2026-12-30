@@ -1,0 +1,92 @@
+{
+  "name": "Dashport — Inspect available panels, templates and recipients",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ffe80082-4052-49c8-ac38-84b0b2078b97",
+      "name": "When an event arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {},
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "3ac49fd7-f47e-45cb-9ff4-63e705045209",
+      "name": "Get panels and widgets",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "resource": "panel",
+        "operation": "panels"
+      },
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        -200
+      ]
+    },
+    {
+      "id": "171acaf0-13d0-4645-b093-0d679fd8ff3a",
+      "name": "Get approved templates",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "resource": "panel",
+        "operation": "templates"
+      },
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "id": "b4cd71cf-df01-4645-904e-08bfdb2bd3db",
+      "name": "Get eligible recipients",
+      "type": "n8n-nodes-dashport.dashport",
+      "parameters": {
+        "resource": "panel",
+        "operation": "users",
+        "returnAll": false,
+        "limit": 50,
+        "pageOptions": {}
+      },
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "When an event arrives": {
+      "main": [
+        [
+          {
+            "node": "Get panels and widgets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get approved templates",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get eligible recipients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

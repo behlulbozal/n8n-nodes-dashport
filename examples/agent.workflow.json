@@ -38,17 +38,18 @@
         "operation": "approval",
         "templateId": "",
         "subject": "",
-        "requestId": "={{$execution.id + \"_\" + $itemIndex}}",
-        "variables": "{}",
         "resource": "question",
         "recipientMode": "subject",
         "recipientOptions": {
           "tenant": ""
         },
         "descriptionType": "manual",
-        "toolDescription": "Ask the preconfigured reviewer for approval once. This only requests a decision. Never report that the request was approved."
+        "toolDescription": "Ask the preconfigured reviewer for approval once. This only requests a decision. Never report that the request was approved.",
+        "variableMode": "fields",
+        "variableFields": {},
+        "deliveryOptions": {}
       },
-      "typeVersion": 1,
+      "typeVersion": 1.1,
       "position": [
         470,
         220

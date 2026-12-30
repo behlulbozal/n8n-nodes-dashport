@@ -48,9 +48,9 @@ Docker kullanıyorsanız kalıcı n8n veri dizinini seçin. Aynı sürümü tüm
 2. İlgili panelin gönderici anahtarını ve yanıt beklemeyen onaylı bir bildirim şablonunu seçin. **Role Name or ID** alanında ekip rolünü veya özel arayüz rolünü seçin. Listeyi Dashport `GET /api/v1/push/roles` üzerinden getirir.
 3. Her olay için tek girdi gönderin. İş akışı ekip sahibi için `role:owner`, örneğin muhasebe arayüz rolü için `ui_role:muhasebe` değerini saklar. Agent kullanırken işlem, rol ve şablon iş akışında sabit kalır. Bu alanlara ifade veya model çıktısı girmeyin.
 
-Dashport her gönderimde güncel rol üyeliğini ve uygun cihazları kontrol eder. Yeni telefonda oturum açın, bildirimlere izin verin ve cihazı eşleştirmek için paneli açın. n8n’de alıcı kimliği güncellemeniz veya **Get Users** çalıştırmanız gerekmez.
+Dashport her gönderimde güncel rol üyeliğini ve uygun cihazları kontrol eder. Yeni telefonda Dashport hesabınıza girip bildirimlere izin verin. Listenizde bulunan yayımlanmış panellerden düz bildirimler otomatik gelir. Paneli açmak, CRM’e girmek veya ikinci kez izin vermek gerekmez. İstediğiniz paneli Bildirimler ekranından kapatabilirsiniz. n8n’de alıcı kimliği güncellemeniz veya **Get Users** çalıştırmanız gerekmez.
 
-Bir defada en fazla 30 cihaza gönderim yapılabilir. Toplam sonucu `data.status` ve `data.sent` alanlarından okuyun. `no_recipients` dönerse rol üyeliğini, panel erişimini ve doğrulanmış cihaz eşleşmesinin hâlâ geçerli olduğunu kontrol edin. Soru, onay, dosya ve gösterge yenileme işlemleri için tekil alıcı seçin.
+Bir defada en fazla 30 cihaza gönderim yapılabilir. Toplam sonucu `data.status` ve `data.sent` alanlarından okuyun. `no_recipients` dönerse rol üyeliğini, panelin hesaba eklenip eklenmediğini ve Bildirimler ekranında açık olduğunu kontrol edin. Soru, onay, dosya ve gösterge yenileme işlemleri için tekil alıcı seçin.
 
 ## Yanıtlar ve tekrar gönderim
 

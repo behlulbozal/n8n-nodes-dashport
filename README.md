@@ -62,11 +62,11 @@ End each panel branch with Response or Error. For an empty list, pass one item w
 
 ## Notifications and replies
 
-The Dashport API and mobile build must support interactive notifications with Firebase delivery enabled. Open the published panel on a phone and grant permission. The user needs a confirmed, active device binding. Create a template for a page the recipient can access, choose its interaction, and submit it for review. A reviewer must approve the exact revision.
+For plain notifications, sign in to Dashport and allow notifications on your phone. By default, this registers the phone for accessible published panels in your Dashport list. You can mute each panel in Notifications. Only customer-specific messages and interactive requests require a verified customer session. Create a template for a page the recipient can access, choose its interaction, and submit it for review. A reviewer must approve the exact revision.
 
 ### Choose a template and recipients
 
-1. Run [Directory](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/directory.workflow.json) to inspect the panel, allowed targets and approved templates. Each sender key is scoped to one environment. **Get Panels and Widgets** lists the published panel for that key. **Get Users** returns opaque IDs for eligible, confirmed recipients. Choose **Return All** for automatic pagination or **Limit** and **Cursor** to read one page of up to 100 IDs.
+1. Run [Directory](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/directory.workflow.json) to inspect the panel, allowed targets and approved templates. Each sender key is scoped to one environment. **Get Panels and Widgets** lists the published panel for that key. **Get Users** returns opaque IDs for eligible recipients. An account address supports plain notifications. Questions require a confirmed customer address. Choose **Return All** for automatic pagination or **Limit** and **Cursor** to read one page of up to 100 IDs.
 2. In [Send](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/examples/send.workflow.json), select a reviewed revision and a customer subject with optional tenant, or choose a recipient ID. The editor shows the first 500 eligible IDs. An expression can reference another ID from Get Users. Use **Add Variable** to select a template field and map its value, or select **Using JSON** for an object of string values.
 3. A positive `data.sent` counts devices accepted by the provider. Check `data.status` before proceeding. **Delivery Options → Request ID** accepts a stable event ID such as `order_42_v1`. Automatic IDs now include the workflow, execution, node, loop run and item. A repeated call to the same AI tool for the same input in an execution reuses the ID. Always correlate replies with the returned `request_id`. Reusing an ID with a different payload or waiting execution can return HTTP 409.
 
@@ -101,9 +101,9 @@ For example, these node parameters target the team owner. Replace the example te
 }
 ```
 
-The workflow stores one selector, such as `role:owner` or `ui_role:accounting`. Each event makes a single send request. Dashport resolves current membership and eligible devices. After switching phones, sign in, allow notifications and open the panel to confirm the new device. The n8n workflow stays the same.
+The workflow stores one selector, such as `role:owner` or `ui_role:accounting`. Each event makes a single send request. Dashport resolves current membership and eligible devices. After switching phones, sign in to Dashport and allow notifications. The new phone registers automatically. The n8n workflow stays the same.
 
-Use one input item per event and at most 30 eligible devices. Check the aggregate `data.status` and `data.sent`. A `no_recipients` receipt means no eligible device matched. Check role membership, panel access and a confirmed, active device binding. You can skip **Get Users** for this operation. Questions, waits, file links and widget refreshes still require individual recipients.
+Use one input item per event and at most 30 eligible devices. Check the aggregate `data.status` and `data.sent`. A `no_recipients` receipt means no eligible device matched. Check role membership, the installed panel and the phone’s notification settings. You can skip **Get Users** for this operation. Questions, waits, file links and widget refreshes still require individual recipients.
 
 ### Send File
 

@@ -16,7 +16,7 @@ This package targets self-hosted n8n. We tested the example workflows, signed do
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.0.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.1.tgz
 ```
 
 The tested n8n host supplies `n8n-workflow`. Use `--omit=peer` to avoid installing a separate copy. This option applies to the entire nodes directory. Preserve any peer dependencies required by other packages when upgrading a shared installation.
@@ -88,7 +88,7 @@ Interactive items appear in the web and mobile inbox for up to 24 hours. Dismiss
 
 ### Send to Role
 
-In package 1.2.0, choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
+In package 1.2.0 or later, choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
 
 For example, these node parameters target the team owner. Replace the example template UUID with an approved revision and supply any required variables.
 
@@ -132,6 +132,6 @@ Import [the agent example](https://github.com/behlulbozal/n8n-nodes-dashport/blo
 
 Run `npm ci --ignore-scripts` and `npm run check` to lint, compile, test, scan and inspect the package. Run `npm run dev` for the n8n editor. The package has no external runtime dependencies.
 
-The [publish workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/.github/workflows/publish.yml) runs only for a matching version tag such as `v1.2.0`. Configure npm trusted publishing for this repository and `publish.yml`, or use a short-lived, package-scoped GitHub Actions secret named `NPM_TOKEN` for the first publication. The workflow publishes with provenance. After publication, run `npx @n8n/scan-community-package n8n-nodes-dashport@1.2.0` and follow [n8n's verification instructions](https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
+The [publish workflow](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/.github/workflows/publish.yml) runs only for a matching version tag such as `v1.2.1`. npm trusts this repository’s `publish.yml` workflow. Release 1.2.1 and later use GitHub Actions to publish with provenance. After publication, run `npx @n8n/scan-community-package n8n-nodes-dashport@1.2.1` and follow [n8n's verification instructions](https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
 
 [MIT license](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/LICENSE)

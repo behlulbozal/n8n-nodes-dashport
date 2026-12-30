@@ -8,7 +8,7 @@ Bu paket kendi sunucunuzda çalışan n8n içindir. Web ve mobil panel, veriyi d
 
 ```sh
 mkdir -p ~/.n8n/nodes
-npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.0.tgz
+npm install --prefix ~/.n8n/nodes --ignore-scripts --omit=peer ./n8n-nodes-dashport-1.2.1.tgz
 ```
 
 `--omit=peer` ile eklenti n8n’in sağladığı `n8n-workflow` modülünü kullanır. Bu kurulumu n8n 2.50.22 ile denedik. Mevcut dizinde başka eklentiler varsa onların gerektirdiği eş bağımlılıkları koruyun. Bu seçenek dizinin tamamına uygulanır.
@@ -44,7 +44,7 @@ Docker kullanıyorsanız kalıcı n8n veri dizinini seçin. Aynı sürümü tüm
 
 ## Role göre bildirim gönderme
 
-1. Paketin 1.2.0 sürümünü ve rol desteği olan Dashport sunucusunu kullanın. **Dashport** veya **Dashport Tool** düğümünde **Notification → Send to Role** seçin.
+1. Paketin 1.2.0 veya daha yeni sürümünü ve rol desteği olan Dashport sunucusunu kullanın. **Dashport** veya **Dashport Tool** düğümünde **Notification → Send to Role** seçin.
 2. İlgili panelin gönderici anahtarını ve yanıt beklemeyen onaylı bir bildirim şablonunu seçin. **Role Name or ID** alanında ekip rolünü veya özel arayüz rolünü seçin. Listeyi Dashport `GET /api/v1/push/roles` üzerinden getirir.
 3. Her olay için tek girdi gönderin. İş akışı ekip sahibi için `role:owner`, örneğin muhasebe arayüz rolü için `ui_role:muhasebe` değerini saklar. Agent kullanırken işlem, rol ve şablon iş akışında sabit kalır. Bu alanlara ifade veya model çıktısı girmeyin.
 

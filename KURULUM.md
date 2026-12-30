@@ -2,6 +2,10 @@
 
 Bu paket kendi sunucunuzda çalışan n8n içindir. Web ve mobil panel, veriyi doğrudan n8n’in HTTPS adresinden alır. Entegrasyon için veritabanı parolası gerekmez.
 
+[Sürüm farkları ve geçiş adımları](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/CHANGELOG.md) · [Asistanlar için JSON](https://raw.githubusercontent.com/behlulbozal/n8n-nodes-dashport/main/releases.json)
+
+Güncelleyen asistan Dashport MCP’de `get_n8n_nodes` aracına kurulu paket sürümünü `{"since_version":"1.2.1"}` biçiminde verebilir. Yalnızca daha yeni sürümlerdeki değişiklikleri görür. Paket sürümü ile akıştaki `typeVersion` ayrı değerlerdir. Dashport ve Dashport Tool için 1.1, Dashport Trigger için 1 kullanılır.
+
 ## Kurulum
 
 [Başarılı paket kontrolünün](https://github.com/behlulbozal/n8n-nodes-dashport/actions/workflows/ci.yml) çıktısını indirip açın. Boş bir eklenti dizinine kurmak için n8n servis hesabıyla, `.tgz` dosyasının olduğu dizinde çalıştırın.
@@ -44,7 +48,7 @@ Docker kullanıyorsanız kalıcı n8n veri dizinini seçin. Aynı sürümü tüm
 
 ## Role göre bildirim gönderme
 
-1. Paketin 1.2.0 veya daha yeni sürümünü ve rol desteği olan Dashport sunucusunu kullanın. **Dashport** veya **Dashport Tool** düğümünde **Notification → Send to Role** seçin.
+1. Düz rol bildirimi için paketin en az 1.2.0, ekip sorusu için en az 1.3.0 sürümünü kullanın. **Dashport** veya **Dashport Tool** düğümünde **Notification → Send to Role** seçin.
 2. İlgili panelin gönderici anahtarını ve onaylı düz bildirim veya ekip sorusu şablonunu seçin. **Role Name or ID** alanında ekip rolünü veya özel arayüz rolünü seçin. Listeyi Dashport `GET /api/v1/push/roles` üzerinden getirir.
 3. Her olay için tek girdi gönderin. İş akışı ekip sahibi için `role:owner`, örneğin muhasebe arayüz rolü için `ui_role:muhasebe` değerini saklar. Agent kullanırken işlem, rol ve şablon iş akışında sabit kalır. Bu alanlara ifade veya model çıktısı girmeyin.
 
@@ -56,7 +60,7 @@ Bir defada en fazla 30 cihaza gönderim yapılabilir. Toplam sonucu `data.status
 
 **Bildirimler ve sorular** bölümünde **Yeni bildirim tipi** ile bir ekip sorusu oluştur. Metin, evet/hayır, onay, seçim veya form kullanabilirsin. API ile oluştururken `team_answer_type` alanını seç. Müşteri iş akışları için kullanılan `answer_type` alanını boş bırak. Normal bildirim açıldığında yalnızca hedef paneli açar.
 
-n8n 1.3.0 veya sonrasında **Notification → Send to Role** ile rolü ve onaylı ekip sorusunu seç. Bir metin değişkeni ve metin yanıtı en fazla 2.000 karakter alır. Şablonun kendi sınırı daha düşük olabilir. Tam soru metni en fazla 2.400, telefonun bildirim önizlemesi 500 karakterdir.
+`n8n-nodes-dashport` paketinin 1.3.0 ve sonraki sürümlerinde **Notification → Send to Role** ile rolü ve onaylı ekip sorusunu seç. Bir metin değişkeni ve metin yanıtı en fazla 2.000 karakter alır. Şablonun kendi sınırı daha düşük olabilir. Tam soru metni en fazla 2.400, telefonun bildirim önizlemesi 500 karakterdir.
 
 Önceki mesajları göstermek için **Include Conversation** seçeneğini açıp **Conversation** alanına eskiden yeniye mesajları ekle. Bu alan API’de `conversation` olarak gönderilir. Örneğin
 

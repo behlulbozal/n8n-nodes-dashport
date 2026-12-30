@@ -12,7 +12,9 @@
   "files": [
     "dist",
     "examples",
-    "KURULUM.md"
+    "KURULUM.md",
+    "CHANGELOG.md",
+    "releases.json"
   ],
   "scripts": {
     "build": "n8n-node build",

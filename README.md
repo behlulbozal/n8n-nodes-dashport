@@ -6,13 +6,17 @@ Connect a [Dashport](https://dashport.org) web or mobile panel to an n8n workflo
 
 **Dashport Trigger** accepts requests from a panel. **Dashport** sends notifications, processes authenticated user actions and returns responses. Add **Dashport Tool** to an AI Agent for individual requests, notifications to a preset role and approved lookups.
 
+[Release history and upgrade steps](https://github.com/behlulbozal/n8n-nodes-dashport/blob/main/CHANGELOG.md) · [Machine-readable changes](https://raw.githubusercontent.com/behlulbozal/n8n-nodes-dashport/main/releases.json)
+
+For an upgrade, pass the installed package version to Dashport MCP `get_n8n_nodes` as `{"since_version":"1.2.1"}`. Keep the workflow node `typeVersion` separate from the npm package version.
+
 ## Installation
 
-This package targets self-hosted n8n. We tested the example workflows, signed downloads and signed waits with n8n 2.50.22. [n8n Cloud requires verification](https://docs.n8n.io/integrations/community-nodes/installation/). This repository does not imply approval or npm availability.
+This package targets self-hosted n8n. We tested the example workflows, signed downloads and signed waits with n8n 2.50.22. [n8n Cloud requires verification](https://docs.n8n.io/integrations/community-nodes/installation/). Find the released package on [npm](https://www.npmjs.com/package/n8n-nodes-dashport).
 
 1. Download the package artifact from a successful [Package checks run](https://github.com/behlulbozal/n8n-nodes-dashport/actions/workflows/ci.yml) and unzip it, or build the tarball from source with Node.js 24 and `npm ci --ignore-scripts && npm run check && npm pack --ignore-scripts`.
 2. For a fresh nodes directory, run the commands below as the n8n service user from the directory containing the tarball. In Docker, use the mounted n8n data directory. Install the same version on all workers and webhook processors.
-3. Restart n8n. Once the package is published, self-hosted administrators can also install `n8n-nodes-dashport` from Settings → Community Nodes. See the [n8n installation guide](https://docs.n8n.io/integrations/community-nodes/installation/manual-install/).
+3. Restart n8n. Self-hosted administrators can also install `n8n-nodes-dashport` from Settings → Community Nodes. See the [n8n installation guide](https://docs.n8n.io/integrations/community-nodes/installation/manual-install/).
 
 ```sh
 mkdir -p ~/.n8n/nodes
@@ -88,7 +92,7 @@ Interactive items appear in the web and mobile inbox for up to 24 hours. Dismiss
 
 ### Send to Role
 
-In package 1.2.0 or later, choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification or team question and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
+Choose **Notification → Send to Role** on Dashport or Dashport Tool. Select an approved plain notification (1.2.0+) or team question (1.3.0+) and a **Role Name or ID**. Choose a team role such as **Owner**, or a custom UI role such as **Accounting**. The picker uses `GET /api/v1/push/roles` with the environment sender key. The Dashport server must support role delivery.
 
 For example, these node parameters target the team owner. Replace the example template UUID with an approved revision and supply any required variables.
 
@@ -109,7 +113,7 @@ Use one input item per event and at most 30 eligible devices. Check the aggregat
 
 In **Notifications and questions**, create a template with a team response type. Choose text, yes/no, approval, choice or form. When using the API, set `team_answer_type` and leave the customer workflow field `answer_type` unset. Plain notifications just open the target panel.
 
-In n8n package 1.3.0 or later, use **Notification → Send to Role** with a role and an approved team question. A text variable or text answer can contain up to 2,000 characters. A template can set a smaller limit. The rendered question body allows 2,400 characters, with up to 500 shown in the notification preview.
+In `n8n-nodes-dashport` 1.3.0 or later, use **Notification → Send to Role** with a role and an approved team question. A text variable or text answer can contain up to 2,000 characters. A template can set a smaller limit. The rendered question body allows 2,400 characters, with up to 500 shown in the notification preview.
 
 To include earlier messages, enable **Include Conversation** and set **Conversation** to a list in chronological order. The API field is `conversation`. For example
 
